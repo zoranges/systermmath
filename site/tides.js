@@ -1,54 +1,182 @@
-// A family of phase-shifted curves, scaled to the banner or the launch screen.
+const tau = 2 * Math.PI;
+
+function surface(u, depth, phase) {
+  return .24 * Math.sin(7 * u + depth * 2.7 + phase)
+    + .16 * Math.sin(10 * u - depth * 2 - phase) + depth * .55;
+}
+
+function drawBanner(ctx, width, height) {
+  const fade = ctx.createLinearGradient(0, 0, width, 0);
+  fade.addColorStop(0, "#68c7d300");
+  fade.addColorStop(.46, "#8abfee65");
+  fade.addColorStop(.82, "#78f2d89c");
+  fade.addColorStop(1, "#96efe97a");
+  ctx.lineWidth = .9;
+  ctx.strokeStyle = fade;
+  for (let line = 0; line < 38; line++) {
+    ctx.beginPath();
+    for (let x = 0; x <= width + 3; x += 3) {
+      ctx.lineTo(x, height * (.28 + surface(x / width, line / 38, 0)));
+    }
+    ctx.stroke();
+  }
+}
+
+function createTide(ctx, width, height, seed) {
+  const narrow = width < 650;
+  const rows = narrow ? 56 : 76;
+  const columns = Math.ceil(Math.min(width / 3, 540));
+  const grid = Array.from({ length: rows + 1 }, () => new Float32Array(columns + 1));
+  const fade = ctx.createLinearGradient(0, 0, width, 0);
+  fade.addColorStop(0, "#68cbe695");
+  fade.addColorStop(.42, "#99cfff89");
+  fade.addColorStop(.82, "#7cf7d6bb");
+  fade.addColorStop(1, "#b4fff3a0");
+
+  function drawMesh(phase) {
+    ctx.strokeStyle = fade;
+    ctx.lineWidth = narrow ? .87 : 1;
+    for (let row = 0; row <= rows; row++) {
+      const depth = row / rows;
+      ctx.beginPath();
+      for (let col = 0; col <= columns; col++) {
+        const u = col / columns;
+        const edge = (2 * u - 1) ** 2;
+        const swell = .022 * Math.sin(15 * u + 4 * depth + seed - phase);
+        const wave = surface(u, depth, phase) + swell;
+        const y = height * (.72 - .13 * edge + (wave - .275) * (.49 + .18 * edge));
+        grid[row][col] = y;
+        ctx.lineTo(u * width, y);
+      }
+      ctx.stroke();
+    }
+
+    // Bend the cross threads in the current, sampling the same surface.
+    ctx.strokeStyle = "#a7ebe943";
+    ctx.lineWidth = .7;
+    ctx.beginPath();
+    const spacing = narrow ? 16 : 22;
+    for (let x = -spacing; x <= width + spacing; x += spacing) {
+      let connected = false;
+      for (let row = 0; row <= rows; row++) {
+        const offset = spacing * .82 * Math.sin(5 * row / rows + 6 * x / width + phase);
+        const u = (x + offset) / width;
+        if (u < 0 || u > 1) {
+          connected = false;
+          continue;
+        }
+        const y = sample(row, u);
+        if (connected) ctx.lineTo(x + offset, y);
+        else ctx.moveTo(x + offset, y);
+        connected = true;
+      }
+    }
+    ctx.stroke();
+  }
+
+  function sample(row, u) {
+    const col = u * columns;
+    const left = Math.min(columns - 1, Math.floor(col));
+    return grid[row][left] + (grid[row][left + 1] - grid[row][left]) * (col - left);
+  }
+
+  // Two counter-rotating harmonics braid a fine guilloché edge along the crest.
+  function drawBraid(phase) {
+    const turns = Math.max(5, Math.round(width / 108));
+    const radius = Math.min(height * .042, width * .048, 44);
+    const steps = turns * 52;
+    ctx.strokeStyle = "#b1f5e67a";
+    ctx.lineWidth = .82;
+    for (let strand = 0; strand < 12; strand++) {
+      const offset = strand * tau / 12;
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const angle = tau * turns * u - phase + seed;
+        const loop = angle + offset;
+        const amplitude = radius * (.72 + .28 * Math.cos(9 * u - phase));
+        const x = u * width + amplitude * .6 * Math.sin(loop);
+        const y = sample(3, u) + amplitude * (.8 * Math.cos(loop) + .4 * Math.sin(2 * angle - offset));
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function flowHeight(depth, u) {
+    const position = depth * rows;
+    const row = Math.min(rows - 1, Math.floor(position));
+    const y = sample(row, u);
+    return y + (sample(row + 1, u) - y) * (position - row);
+  }
+
+  // Move tracers through a time-varying velocity field in surface coordinates.
+  const tracers = Array.from({ length: Math.min(330, Math.ceil(width * .28)) }, () => ({
+    u: Math.random(), depth: Math.random(), light: Math.random(),
+  }));
+  let previous = 0;
+  function drawFlow(time, phase) {
+    const dt = Math.max(0, Math.min(.05, (time - previous) / 1000));
+    previous = time;
+    ctx.lineCap = "round";
+    for (const point of tracers) {
+      const speed = .11 + .07 * Math.sin(point.depth * tau + phase - 4 * point.u);
+      point.u = (point.u + speed * dt) % 1;
+      point.depth += .12 * Math.sin(9 * point.u + seed - phase) * Math.sin(Math.PI * point.depth) * dt;
+      const x = point.u * width;
+      const y = flowHeight(point.depth, point.u);
+      const start = Math.max(0, point.u - speed * .075);
+      ctx.globalAlpha = .3 + .7 * point.light;
+      ctx.strokeStyle = "#b6fff89c";
+      ctx.lineWidth = .7 + point.light;
+      ctx.beginPath();
+      ctx.moveTo(start * width, flowHeight(point.depth, start));
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.fillStyle = "#ecfffa";
+      ctx.beginPath();
+      ctx.arc(x, y, .65 + 1.25 * point.light, 0, tau);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  return time => {
+    const phase = time * .00165;
+    ctx.clearRect(0, 0, width, height);
+    drawMesh(phase);
+    drawBraid(phase);
+    drawFlow(time, phase);
+  };
+}
+
 for (const canvas of document.querySelectorAll(".tides")) {
-  const context = canvas.getContext("2d");
-  if (!context) continue;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) continue;
   const cover = canvas.hasAttribute("data-cover");
   const animate = cover && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let width = canvas.clientWidth;
-  let height = canvas.clientHeight;
-  const draw = time => {
-    context.clearRect(0, 0, width, height);
-    if (!width || !height) return;
-    const drift = time * .00165;
-    const fade = context.createLinearGradient(0, 0, width, 0);
-    fade.addColorStop(0, cover ? "#72d6e599" : "#68c7d300");
-    fade.addColorStop(.46, cover ? "#9ed4ff8c" : "#8abfee65");
-    fade.addColorStop(.82, cover ? "#80f7dcca" : "#78f2d89c");
-    fade.addColorStop(1, cover ? "#a3fff29b" : "#96efe97a");
-    context.lineWidth = cover ? 1.05 : .9;
-    context.strokeStyle = fade;
-    const count = cover ? 76 : 38;
-    for (let line = 0; line < count; line++) {
-      const t = line / count;
-      context.beginPath();
-      for (let x = 0; x <= width + 3; x += 3) {
-        const u = x / width;
-        const wave = .24 * Math.sin(7 * u + t * 2.7 + drift)
-          + .16 * Math.sin(10 * u - t * 2 - drift) + t * .55;
-        // Lift the outer crests while leaving room for the centered title.
-        const edge = (2 * u - 1) ** 2;
-        const y = cover
-          ? height * (.72 - .13 * edge + (wave - .275) * (.49 + .18 * edge))
-          : height * (.28 + wave);
-        context.lineTo(x, y);
-      }
-      context.stroke();
-    }
-  };
+  const seed = animate ? Math.random() * tau : 0;
+  const start = performance.now();
+  let draw;
   new ResizeObserver(() => {
-    width = canvas.clientWidth;
-    height = canvas.clientHeight;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
     const scale = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = width * scale;
     canvas.height = height * scale;
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    draw(0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    if (cover) {
+      draw = createTide(ctx, width, height, seed);
+      draw(animate ? performance.now() - start : 0);
+    } else {
+      drawBanner(ctx, width, height);
+    }
   }).observe(canvas);
   if (animate) {
-    const start = performance.now();
     requestAnimationFrame(function frame(time) {
       if (time - start > 3400) return;
-      draw(time - start);
+      draw?.(time - start);
       requestAnimationFrame(frame);
     });
   }
