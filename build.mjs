@@ -92,6 +92,42 @@ function formatSolution(text, formulas) {
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
 
+const kindTitles = { choice: '选择题', fill: '填空题', written: '解答题' };
+
+function normalizeLabel(value) {
+  return String(value ?? '').normalize('NFKC').replace(/\s+/gu, '');
+}
+
+// Recover the original paper headings from the booklet Markdown so the website
+// can reproduce the LaTeX page layout instead of an editorial rearrangement.
+function parsePaperStructure(markdownText) {
+  const structure = new Map();
+  const segments = markdownText.split(/^## (\d{4}) 年数学一[ \t]*$/m);
+  for (let index = 1; index < segments.length; index += 2) {
+    const year = Number(segments[index]);
+    const body = segments[index + 1] ?? '';
+    const sections = [];
+    const scores = new Map();
+    for (const match of body.matchAll(/^#{2,4}[ \t]+(.+)$/gm)) {
+      const text = match[1].trim();
+      const section = /^([一二三四五六七八九十]+)、\s*(选择题|填空题|解答题)(?:[：:（(])?([\s\S]*)$/u.exec(text);
+      if (section) {
+        sections.push({
+          label: section[1],
+          title: section[2],
+          note: section[3].replace(/[）)]\s*$/u, '').trim(),
+        });
+        continue;
+      }
+      const score = /本题满分\s*([0-9]+)\s*分/u.exec(text);
+      const label = /^(\(?[0-9]{1,2}\)?[.．、]?|[一二三四五六七八九十]+、)/u.exec(text);
+      if (score && label) scores.set(normalizeLabel(label[1]), Number(score[1]));
+    }
+    structure.set(year, { sections, scores });
+  }
+  return structure;
+}
+
 function writeGzip(path, data) {
   writeFileSync(`${path}.gz`, gzipSync(data, { level: 9 }));
 }
@@ -233,14 +269,64 @@ if (process.argv.includes('--math-smoke')) {
     throw new Error(`Expected ${choices.length} practice solutions; found ${solutions.size}`);
   }
   const practiceEntries = new Map();
+  const choiceEntries = new Map();
   for (const choice of choices) {
+    const entry = renderChoice(choice, solutions.get(choice.id));
+    choiceEntries.set(choice.id, entry);
     if (!practiceEntries.has(choice.year)) practiceEntries.set(choice.year, []);
-    practiceEntries.get(choice.year).push([choice.id, renderChoice(choice, solutions.get(choice.id))]);
+    practiceEntries.get(choice.year).push([choice.id, entry]);
   }
   const practiceDirectory = join(site, 'practice');
   mkdirSync(practiceDirectory, { recursive: true });
   for (const [year, entries] of practiceEntries) {
     writeGzippedJson(join(practiceDirectory, `${year}.json`), Object.fromEntries(entries));
+  }
+
+  const paperStructure = parsePaperStructure(readFileSync(join(project, 'booklet/papers.md'), 'utf8'));
+  const paperDirectory = join(site, 'papers');
+  mkdirSync(paperDirectory, { recursive: true });
+  const questionsByYear = new Map();
+  for (const question of questions) {
+    if (!questionsByYear.has(question.year)) questionsByYear.set(question.year, []);
+    questionsByYear.get(question.year).push(question);
+  }
+  for (const [year, list] of questionsByYear) {
+    list.sort((a, b) => a.number - b.number);
+    const structure = paperStructure.get(year) ?? { sections: [], scores: new Map() };
+    const sections = [];
+    let headingIndex = 0;
+    let section = null;
+    for (const question of list) {
+      if (!section || section.kind !== question.kind) {
+        const expected = kindTitles[question.kind];
+        let heading = structure.sections[headingIndex];
+        if (heading?.title === expected) headingIndex += 1;
+        else heading = { label: '', title: expected, note: '' };
+        section = { label: heading.label, title: heading.title, note: heading.note, kind: question.kind, questions: [] };
+        sections.push(section);
+      }
+      const entry = { id: question.id, label: question.label, kind: question.kind, html: question.html };
+      const choice = choiceEntries.get(question.id);
+      if (choice) {
+        entry.stem = choice.stem;
+        entry.options = choice.options;
+        delete entry.html;
+      }
+      const score = structure.scores.get(normalizeLabel(question.label));
+      if (score) entry.score = score;
+      section.questions.push(entry);
+    }
+    // Only show per-question scores when the whole section carries them, so the
+    // reproduced paper never mixes labelled and unlabelled questions.
+    for (const item of sections) {
+      if (item.questions.some(question => !question.score)) {
+        for (const question of item.questions) delete question.score;
+      }
+    }
+    writeGzippedJson(join(paperDirectory, `${year}.json`), {
+      year,
+      sections: sections.map(({ kind, ...rest }) => rest),
+    });
   }
   writeGzippedJson(join(site, 'catalog.json'), { ...bank, questions: catalogQuestions });
   writeGzippedJson(join(site, 'bank.json'), bank);

@@ -20,10 +20,15 @@ GZIP_PATHS = {
     "/styles.css",
 }
 YEAR_PATH = re.compile(r"/(?:questions|practice)/[0-9]{4}\.json")
+PAPER_PATH = re.compile(r"/papers/[0-9]{4}\.json")
 
 
 def supports_gzip(path):
-    return path in GZIP_PATHS or YEAR_PATH.fullmatch(path) is not None
+    return (
+        path in GZIP_PATHS
+        or YEAR_PATH.fullmatch(path) is not None
+        or PAPER_PATH.fullmatch(path) is not None
+    )
 
 
 class BankHandler(SimpleHTTPRequestHandler):

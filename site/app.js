@@ -5,6 +5,7 @@ import { buildPaperArchive, buildTopicMatrix } from "./library.js";
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
 const ATTEMPTS_KEY = "math-i-practice-v1";
+const BASE_TITLE = document.title;
 const kinds = {
   choice: "选择题",
   fill: "填空题",
@@ -23,6 +24,7 @@ const ui = {
   paperYears: byId("paper-years"),
   practiceReader: byId("practice-reader"),
   practiceProgress: byId("practice-progress"),
+  paperReader: byId("paper-reader"),
   editionYear: byId("edition-year"),
   editionData: byId("edition-data"),
   yearRange: byId("year-range"),
@@ -53,6 +55,7 @@ const subjectMenus = new Map();
 const openQuestions = new Set();
 const previews = new Map();
 const yearRequests = new Map();
+const paperRequests = new Map();
 const attempts = readAttempts();
 let questions = [];
 let years = [];
@@ -114,6 +117,7 @@ function readUrl() {
   const hasBrowseContext = target || ["scope", "q", "year", "kind", "page"].some(key => params.has(key));
   let mode = hasBrowseContext ? "browse" : "matrix";
   if (requestedMode === "practice" || requestedMode === "browse") mode = requestedMode;
+  else if (requestedMode === "paper" && years.includes(year)) mode = "paper";
   else if (requestedMode === "matrix" && !target) mode = "matrix";
   activePracticeId = target;
   state = {
@@ -135,7 +139,10 @@ function updateState(changes, { replace = false, focus = false, target } = {}) {
   else history.pushState(null, "", makeUrl(state, questionId));
   render(questionId, Boolean(target));
   if (focus) {
-    (state.mode === "matrix" ? byId("topic-overview-title") : ui.resultsTitle).focus();
+    const heading = state.mode === "matrix"
+      ? byId("topic-overview-title")
+      : state.mode === "paper" ? byId("paper-reader-title") : ui.resultsTitle;
+    heading?.focus();
   }
 }
 
@@ -295,12 +302,16 @@ function updatePracticeProgress(matched = matchingQuestions()) {
 function updateMode() {
   const matrix = state.mode === "matrix";
   const practice = state.mode === "practice";
+  const paper = state.mode === "paper";
   document.body.classList.toggle("matrix-mode", matrix);
   document.body.classList.toggle("practice-mode", practice);
+  document.body.classList.toggle("paper-mode", paper);
+  document.title = paper ? `${state.year || years[0]} 年数学一 · 考研数学一历年真题` : BASE_TITLE;
   ui.overview.hidden = !matrix;
-  ui.questionBrowser.hidden = matrix;
-  ui.syllabus.hidden = matrix;
-  ui.filters.hidden = matrix;
+  ui.paperReader.hidden = !paper;
+  ui.questionBrowser.hidden = matrix || paper;
+  ui.syllabus.hidden = matrix || paper;
+  ui.filters.hidden = matrix || paper;
   ui.kind.disabled = practice;
   ui.matrixMode.href = makeUrl({ mode: "matrix" });
   ui.browseMode.href = makeUrl({ ...state, mode: "browse", page: 1 });
@@ -330,6 +341,11 @@ function setStatus(message, actionLabel, action) {
 function render(target, focusQuestion) {
   if (state.mode === "matrix") {
     updateMode();
+    return;
+  }
+  if (state.mode === "paper") {
+    updateMode();
+    renderPaper();
     return;
   }
   let matched = matchingQuestions();
@@ -488,6 +504,150 @@ async function loadYearEntry(dataset, question) {
     throw new Error("Missing question " + question.id);
   }
   return entry;
+}
+
+async function loadPaper(year) {
+  const path = `./papers/${year}.json`;
+  let request = paperRequests.get(path);
+  if (!request) {
+    request = fetch(path).then((response) => {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).catch((error) => {
+      paperRequests.delete(path);
+      throw error;
+    });
+    paperRequests.set(path, request);
+  }
+  return request;
+}
+
+function paperOptions(options) {
+  // Two options per row only when every choice stays short in print, mirroring
+  // the booklet's short-choice layout; KaTeX's hidden MathML must not count.
+  const width = (html) => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    for (const node of template.content.querySelectorAll(".katex-mathml")) node.remove();
+    return [...(template.content.textContent ?? "").replace(/\s+/gu, "")]
+      .reduce((total, char) => total + (/[\u2e80-\uffff]/u.test(char) ? 2 : 1), 0);
+  };
+  const wide = options.some(option => width(option) > 34);
+  const list = element("div", wide ? "paper-options is-wide" : "paper-options");
+  options.forEach((option, index) => {
+    const row = element("div", "paper-option");
+    row.append(element("span", "paper-option-label", "(" + CHOICE_LETTERS[index] + ")"));
+    const content = element("div", "paper-option-body");
+    content.innerHTML = option;
+    row.append(content);
+    list.append(row);
+  });
+  return list;
+}
+
+function paperSheet(year, sections) {
+  const sheet = element("article", "paper-sheet");
+  sheet.setAttribute("aria-label", year + " 年数学一原卷");
+
+  const masthead = element("header", "paper-masthead");
+  masthead.append(element("p", "paper-year", year));
+  const heading = element("div", "paper-heading");
+  const title = element("h2", "paper-title", "数学一");
+  title.id = "paper-reader-title";
+  title.tabIndex = -1;
+  heading.append(element("p", "paper-kicker", "全国硕士研究生招生考试"), title);
+  masthead.append(heading);
+  sheet.append(masthead, element("div", "paper-rule"));
+
+  let total = 0;
+  for (const section of sections) {
+    const block = element("section", "paper-section");
+    const sectionHeading = element("h3", "paper-section-heading");
+    if (section.label) sectionHeading.append(element("span", "paper-section-label", section.label + "、"));
+    sectionHeading.append(element("span", "paper-section-title", section.title));
+    if (section.note) sectionHeading.append(element("span", "paper-section-note", section.note));
+    // Old papers without a section heading number each question itself (三、四、…),
+    // so the synthesized group title stays available to screen readers only.
+    if (!section.label) sectionHeading.classList.add("visually-hidden");
+    block.append(sectionHeading);
+
+    const list = element("ol", "paper-question-list");
+    for (const question of section.questions) {
+      total += 1;
+      const item = element("li", "paper-question");
+      item.id = "pq-" + question.id;
+      item.append(element("span", "paper-question-label", question.label));
+      const body = element("div", "paper-question-body");
+      body.innerHTML = question.stem ?? question.html ?? "";
+      item.append(body);
+      if (question.options?.length) item.append(paperOptions(question.options));
+      if (question.score) item.append(element("p", "paper-question-note", "（本题满分 " + question.score + " 分）"));
+      list.append(item);
+    }
+    block.append(list);
+    sheet.append(block);
+  }
+
+  sheet.append(element("footer", "paper-colophon", "共 " + total + " 题 · 原版 LaTeX 排版复刻"));
+  return sheet;
+}
+
+function renderPaper() {
+  const year = state.year || years[0];
+  const index = years.indexOf(year);
+  const older = index >= 0 && index + 1 < years.length ? years[index + 1] : undefined;
+  const newer = index > 0 ? years[index - 1] : undefined;
+
+  const back = element("a", "paper-back", "返回真题列表");
+  back.href = makeUrl({ mode: "browse", year });
+  const switchTo = (value, label, className = "page-button") => {
+    const link = element("a", className, label);
+    link.href = makeUrl({ mode: "paper", year: value });
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      updateState({ mode: "paper", year: value }, { focus: true });
+    });
+    return link;
+  };
+  back.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    updateState({ mode: "browse", year }, { focus: true });
+  });
+
+  const switcher = element("div", "paper-switcher");
+  switcher.append(
+    older ? switchTo(older, "上一套") : element("span", "page-button is-disabled", "上一套"),
+    element("span", "paper-current", year + " 年"),
+    newer ? switchTo(newer, "下一套") : element("span", "page-button is-disabled", "下一套"),
+  );
+
+  const print = element("button", "paper-print", "打印本卷");
+  print.type = "button";
+  print.addEventListener("click", () => window.print());
+
+  const toolbar = element("div", "paper-toolbar");
+  toolbar.append(back, switcher, print);
+
+  const stage = element("div", "paper-stage");
+  const status = element("p", "main-status", "正在加载原卷…");
+  status.setAttribute("role", "status");
+  stage.append(status);
+  ui.paperReader.replaceChildren(toolbar, stage);
+  ui.paperReader.setAttribute("aria-labelledby", "paper-reader-title");
+
+  loadPaper(year).then((paper) => {
+    if (stage.isConnected) stage.replaceChildren(paperSheet(year, paper.sections ?? []));
+  }, () => {
+    if (!stage.isConnected) return;
+    const message = element("p", "main-status", "原卷加载失败，可以重试。");
+    const retry = element("button", "text-button", "重试");
+    retry.type = "button";
+    retry.addEventListener("click", renderPaper);
+    message.append(" ", retry);
+    stage.replaceChildren(message);
+  });
 }
 
 function questionPreview(question, html) {

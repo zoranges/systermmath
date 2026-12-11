@@ -85,7 +85,12 @@ export function buildPaperArchive({ questions, years, linkTo }) {
       element("span", "paper-year-number", `${year} 年`),
       element("span", "paper-year-count", `${count} 题`),
     );
-    item.append(link);
+    const original = linkTo({ mode: "paper", year });
+    original.classList.add("paper-original-link");
+    original.textContent = "原卷";
+    original.setAttribute("aria-label", `${year} 年原卷排版`);
+    original.title = `查看 ${year} 年原卷 LaTeX 排版`;
+    item.append(link, original);
     archive.append(item);
   }
   return archive;
