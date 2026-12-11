@@ -10,7 +10,7 @@ if (bankLink) {
 } else {
   const typed = document.getElementById("splash-typed-text");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const text = "把每道真题，变成知识网络";
+  const text = "你当像鸟，飞向你的山";
 
   if (reduced) {
     typed.textContent = text;
