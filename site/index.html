@@ -134,7 +134,10 @@
         <ul id="paper-years" class="paper-years"></ul>
         <p class="archive-hint">选择年份查看该年题目，或点击「原卷」查看试卷排版。</p>
       </section>
-      <section id="practice-reader" class="practice-reader" hidden></section>
+      <div class="practice-layout" id="practice-layout" hidden>
+        <section id="practice-reader" class="practice-reader" hidden></section>
+        <aside class="practice-rail" id="practice-rail" aria-label="作答热力图"></aside>
+      </div>
       <ul class="question-list" id="question-list" aria-label="真题列表" hidden></ul>
       <nav id="pagination" class="pagination" aria-label="真题列表分页" hidden></nav>
       <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>

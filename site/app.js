@@ -24,6 +24,8 @@ const ui = {
   paperArchive: byId("paper-archive"),
   paperYears: byId("paper-years"),
   practiceReader: byId("practice-reader"),
+  practiceLayout: byId("practice-layout"),
+  practiceRail: byId("practice-rail"),
   practiceProgress: byId("practice-progress"),
   paperReader: byId("paper-reader"),
   editionYear: byId("edition-year"),
@@ -295,6 +297,54 @@ function updatePracticeProgress(matched = matchingQuestions()) {
     if (attempt?.correct) correct += 1;
   }
   ui.practiceProgress.textContent = `已作答 ${answered} / ${matched.length} · 答对 ${correct}`;
+  renderPracticeRail(matched, answered, correct);
+}
+
+function renderPracticeRail(matched, answered, correct) {
+  const rail = ui.practiceRail;
+  if (!rail || state.mode !== "practice") return;
+
+  const head = element("div", "practice-rail-head");
+  head.append(
+    element("h3", "practice-rail-title", "作答热力图"),
+    element("span", "practice-rail-meta", `${answered}/${matched.length}`),
+  );
+
+  const grid = element("div", "practice-heat");
+  matched.forEach((question, index) => {
+    const attempt = attempts.get(question.id);
+    const cell = element("button", "practice-heat-cell");
+    cell.type = "button";
+    cell.dataset.state = attempt ? (attempt.correct ? "correct" : "wrong") : "empty";
+    const source = `${String(index + 1).padStart(2, "0")} · ${question.year} 年 · 第 ${question.number} 题`;
+    const status = attempt ? (attempt.correct ? "已答对" : "已答错") : "未作答";
+    cell.title = `${source} · ${status}`;
+    cell.setAttribute("aria-label", cell.title);
+    cell.addEventListener("click", () => {
+      const card = byId("q-" + question.id);
+      if (!card) return;
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      card.querySelector(".practice-card-label")?.focus({ preventScroll: true });
+    });
+    grid.append(cell);
+  });
+
+  const legend = element("div", "practice-rail-legend");
+  for (const [label, tone] of [["未答", "empty"], ["答错", "wrong"], ["答对", "correct"]]) {
+    const item = element("span", "practice-rail-legend-item");
+    const dot = element("span", "practice-rail-dot");
+    dot.dataset.state = tone;
+    item.append(dot, document.createTextNode(label));
+    legend.append(item);
+  }
+
+  const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
+  rail.replaceChildren(
+    head,
+    grid,
+    legend,
+    element("p", "practice-rail-note", `正确率 ${accuracy}% · 点色块跳转`),
+  );
 }
 
 function updateMode() {
@@ -385,6 +435,7 @@ function render(target, focusQuestion) {
   ui.paperArchive.hidden = practice || !archiveView;
   ui.list.hidden = practice || archiveView || matched.length === 0;
   ui.practiceReader.hidden = !practice || matched.length === 0;
+  ui.practiceLayout.hidden = !practice || matched.length === 0;
   if (practice) {
     ui.list.replaceChildren();
     renderPagination(1);
@@ -428,13 +479,15 @@ function renderPractice(matched, target, focusQuestion) {
 
   const list = element("div", "practice-scroll");
   const cards = [];
-  for (const question of matched) {
+  for (const [position, question] of matched.entries()) {
     const card = element("article", "practice-card");
     card.id = "q-" + question.id;
     const head = element("header", "practice-card-head");
+    const ordinal = element("span", "practice-card-index", String(position + 1).padStart(2, "0"));
+    ordinal.setAttribute("aria-hidden", "true");
     const label = element("h4", "practice-card-label", `${question.year} 年 · 第 ${question.number} 题`);
     label.tabIndex = -1;
-    head.append(label, element("span", "practice-card-topic", topics.get(question.topic)?.label ?? ""));
+    head.append(ordinal, label, element("span", "practice-card-topic", topics.get(question.topic)?.label ?? ""));
     const body = element("div", "practice-card-body");
     body.append(element("p", "practice-loading", "正在加载题目…"));
     card.append(head, body);
@@ -499,6 +552,8 @@ function renderPractice(matched, target, focusQuestion) {
   } else if (focusQuestion) {
     requestAnimationFrame(() => title.focus({ preventScroll: true }));
   }
+
+  updatePracticeProgress(matched);
 }
 
 async function loadYearEntry(dataset, question) {

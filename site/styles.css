@@ -1725,6 +1725,83 @@ body {
 .practice-card-head { border-bottom: 0; background: transparent; padding: .9rem 1.2rem .3rem; }
 .practice-card-body { padding: .5rem 1.2rem 1.2rem; }
 
+.practice-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.practice-card-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .3rem .7rem;
+  padding: .95rem 1.2rem .3rem;
+}
+.practice-card-index {
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+}
+.practice-card-label { color: #86868b; font-size: .74rem; font-weight: 400; letter-spacing: .01em; }
+.practice-card-topic { font-size: .74rem; }
+
+.practice-rail {
+  position: sticky;
+  top: calc(var(--bar-height) + 1rem);
+  min-width: 0;
+  padding: 1.15rem 1.1rem 1.25rem;
+  border-radius: 1.25rem;
+  background: #f5f5f7;
+}
+
+.practice-rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .6rem;
+  margin-bottom: .85rem;
+}
+
+.practice-rail-title { font-size: .95rem; font-weight: 600; letter-spacing: -.01em; }
+.practice-rail-meta { color: var(--subtle); font-size: .76rem; font-variant-numeric: tabular-nums; }
+
+.practice-heat {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(.8rem, 1fr));
+  gap: .3rem;
+}
+
+.practice-heat-cell {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: .22rem;
+  background: #e3e3e8;
+  transition: transform .15s ease;
+}
+.practice-heat-cell:hover { transform: scale(1.18); }
+.practice-heat-cell[data-state="correct"] { background: #0071e3; }
+.practice-heat-cell[data-state="wrong"] { background: #f2b8b5; }
+
+.practice-rail-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .9rem;
+  margin-top: .95rem;
+  color: var(--subtle);
+  font-size: .72rem;
+}
+.practice-rail-legend-item { display: inline-flex; align-items: center; gap: .3rem; }
+.practice-rail-dot { width: .5rem; height: .5rem; border-radius: .16rem; background: #e3e3e8; }
+.practice-rail-dot[data-state="correct"] { background: #0071e3; }
+.practice-rail-dot[data-state="wrong"] { background: #f2b8b5; }
+
+.practice-rail-note { margin-top: .7rem; color: var(--subtle); font-size: .72rem; }
+
 .quiz-option { border-radius: 1rem; }
 .quiz-option:hover { background: #f5f5f7; }
 
@@ -1758,6 +1835,11 @@ body {
 }
 
 .katex { letter-spacing: normal; }
+
+@media (max-width: 68rem) {
+  .practice-layout { grid-template-columns: minmax(0, 1fr); }
+  .practice-rail { position: static; order: -1; }
+}
 
 @media (max-width: 58rem) {
   :root { --nav-width: 13.7rem; --gutter: 1.55rem; }
