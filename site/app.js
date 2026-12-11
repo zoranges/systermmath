@@ -317,7 +317,7 @@ function updateMode() {
   ui.browseMode.href = makeUrl({ ...state, mode: "browse", page: 1 });
   ui.practiceMode.href = makeUrl({ ...state, mode: "practice", kind: "", page: 1 });
   for (const [mode, link] of [["matrix", ui.matrixMode], ["browse", ui.browseMode], ["practice", ui.practiceMode]]) {
-    if (state.mode === mode) link.setAttribute("aria-current", "page");
+    if ((state.mode === "paper" ? "browse" : state.mode) === mode) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
 }
