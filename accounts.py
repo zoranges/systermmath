@@ -15,7 +15,7 @@ import learning
 
 TTL = 7 * 86400
 COOKIE = "__Host-math-session"
-USERNAME = re.compile(r"[\u3400-\u9fffA-Za-z0-9_]{2,24}")
+INVALID_NAME = re.compile(r"[\x00\r\n\ud800-\udfff]")
 
 
 def digest(password, salt):
@@ -118,11 +118,14 @@ class Accounts:
                         db.execute("DELETE FROM sessions WHERE token=?", (key,))
                     return reply(200, token="")
                 name, password = data.get("name"), data.get("password")
-                if not isinstance(name, str) or not USERNAME.fullmatch(name):
-                    return reply(400, error="用户名需为 2–24 个汉字、字母、数字或下划线")
-                if (not isinstance(password, str) or not 10 <= len(password) <= 128
+                if not isinstance(name, str) or not name.strip():
+                    return reply(400, error="请输入用户名")
+                if INVALID_NAME.search(name):
+                    return reply(400, error="请使用单行用户名")
+                name = name.strip()
+                if (not isinstance(password, str) or len(password) < 7
                         or not password.strip() or re.search(r"[\ud800-\udfff]", password)):
-                    return reply(400, error="密码需为 10–128 个字符，不能全为空格")
+                    return reply(400, error="密码至少 7 个字符，不能全为空格")
                 register = route == "/api/register"
                 if (not self.allow((peer, route), 6 if register else 30)
                         or not self.allow((peer, name.lower(), route), 8)

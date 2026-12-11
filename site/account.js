@@ -58,7 +58,6 @@ if (entry && hosted) {
     title.textContent = user ? "我的账号" : register ? "注册账号" : "登录数海漫游";
     submit.textContent = user ? "退出登录" : register ? "注册并登录" : "登录";
     toggle.textContent = register ? "已有账号？登录" : "还没有账号？注册";
-    document.getElementById("name-hint").hidden = !register;
     confirm.disabled = confirm.parentElement.hidden = !register;
     password.autocomplete = register ? "new-password" : "current-password";
     password.value = confirm.value = error.textContent = "";
@@ -77,6 +76,14 @@ if (entry && hosted) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (pending) return;
+    if (!user && !name.value.trim()) {
+      error.textContent = "请输入用户名";
+      return name.focus();
+    }
+    if (!user && (Array.from(password.value).length < 7 || !password.value.trim())) {
+      error.textContent = "密码至少 7 个字符，不能全为空格";
+      return password.focus();
+    }
     if (registering && password.value !== confirm.value) {
       error.textContent = "两次输入的密码不一致";
       return confirm.focus();

@@ -59,6 +59,16 @@ class AccountTest(unittest.TestCase):
             db.execute("UPDATE sessions SET expires=0")
         self.assertIsNone(self.call("session", 200, cookie=header.split(";")[0])[0])
 
+    def test_registration_rules(self):
+        password = self.data["password"][:7]
+        self.call("register", 400, {"name": "林", "password": password[:6]})
+        for name in ("林", "小鸟 🐦 @山顶!", "a.long.name+notebook@example.com"):
+            data = {"name": name, "password": password}
+            user, _ = self.call("register", 200, data)
+            self.assertEqual(user["name"], name)
+            self.assertEqual(self.call("login", 200, data)[0], user)
+        self.call("register", 409, {"name": " 林 ", "password": password})
+
     def test_input_and_origin(self):
         self.call("register", 403, self.data, Origin="https://example.org")
         self.call("register", 403, self.data, **{"X-Forwarded-Proto": "http"})

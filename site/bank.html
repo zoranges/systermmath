@@ -55,8 +55,8 @@
         <form method="post">
           <p id="account-name" hidden></p>
           <fieldset>
-            <label>用户名<input name="username" required maxlength="24" autocomplete="username" placeholder="输入用户名" aria-describedby="name-hint"><span id="name-hint" hidden>2–24 个字符，可用汉字、字母、数字或下划线</span></label>
-            <label>密码<input name="password" required type="password" autocomplete="current-password" placeholder="10–128 个字符"></label>
+            <label>用户名<input name="username" required autocomplete="username" placeholder="输入用户名"></label>
+            <label>密码<input name="password" required type="password" autocomplete="current-password" minlength="7" placeholder="至少 7 个字符"></label>
             <label hidden>确认密码<input name="confirmation" required disabled type="password" autocomplete="new-password" placeholder="再次输入密码"></label>
           </fieldset>
           <p class="account-note">登录后同步练习记录、笔记和收藏。<span>草稿和访客记录仅保存在本机。</span></p>

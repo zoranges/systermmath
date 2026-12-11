@@ -141,7 +141,6 @@
 #account-panel button:disabled { opacity: .65; cursor: wait; }
 #account-toggle { display: block; margin: 1rem auto 0; font-size: .9rem; }
 #account-toggle:hover { text-decoration: underline; text-underline-offset: .18rem; }
-#name-hint { text-wrap: balance; display: block; margin-top: .38rem; font-size: .76rem; font-weight: 400; color: #d0e4ec; }
 @media (max-height: 680px) {
   .account-card { padding-block: 1.25rem; }
   #account-panel h2 { margin-bottom: .8rem; }
