@@ -4,6 +4,7 @@ import { buildPaperArchive, buildTopicMatrix } from "./library.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
+const AUTO_SUBMIT_SECONDS = 3;
 const ATTEMPTS_KEY = "math-i-practice-v1";
 const BASE_TITLE = document.title;
 const kinds = {
@@ -856,7 +857,7 @@ function questionQuiz(question, choice) {
   for (const image of stem.querySelectorAll('img[alt=""]')) image.alt = "原卷插图";
 
   const options = element("fieldset", "quiz-options");
-  options.append(element("legend", "visually-hidden", `第 ${question.number} 题，选择一个答案`));
+  options.append(element("legend", "visually-hidden", `第 ${question.number} 题，选择一个答案，${AUTO_SUBMIT_SECONDS} 秒后自动提交`));
   const controls = CHOICE_LETTERS.map((letter, index) => {
     const label = element("label", "quiz-option");
     const input = element("input");
@@ -873,9 +874,13 @@ function questionQuiz(question, choice) {
     }
     option.append(template.content);
     for (const image of option.querySelectorAll('img[alt=""]')) image.alt = `选项 ${letter} 的原卷插图`;
-    label.append(input, element("span", "quiz-letter", letter), option);
+    const timer = element("span", "quiz-timeout");
+    timer.setAttribute("aria-hidden", "true");
+    const timerValue = element("span", "quiz-timeout-value", String(AUTO_SUBMIT_SECONDS));
+    timer.append(timerValue);
+    label.append(input, timer, element("span", "quiz-letter", letter), option);
     options.append(label);
-    return { label, input };
+    return { label, input, timer, timerValue };
   });
 
   const buttons = element("div", "quiz-buttons");
@@ -892,11 +897,59 @@ function questionQuiz(question, choice) {
   form.append(stem, options, buttons, result, explanation);
 
   const correctAnswer = choice.answers.join(" / ");
+  const totalTicks = AUTO_SUBMIT_SECONDS * 10;
+  let countdown;
+
+  function stopCountdown() {
+    if (countdown) clearInterval(countdown.id);
+    countdown = undefined;
+    for (const { label, timer, timerValue } of controls) {
+      label.removeAttribute("data-counting");
+      timer.style.removeProperty("--left");
+      timerValue.textContent = String(AUTO_SUBMIT_SECONDS);
+    }
+  }
+
+  function startCountdown() {
+    stopCountdown();
+    const selected = controls.find(control => control.input.checked);
+    if (!selected || attempts.has(question.id)) return;
+    selected.label.dataset.counting = "true";
+    let ticks = totalTicks;
+    const paint = () => {
+      selected.timer.style.setProperty("--left", String((ticks / totalTicks) * 100));
+      selected.timerValue.textContent = String(Math.max(1, Math.ceil(ticks / 10)));
+    };
+    paint();
+    const id = setInterval(() => {
+      if (!form.isConnected) {
+        stopCountdown();
+        return;
+      }
+      ticks -= 1;
+      if (ticks <= 0) {
+        stopCountdown();
+        submitAnswer(selected.input.value);
+        return;
+      }
+      paint();
+    }, 100);
+    countdown = { id };
+  }
+
+  function submitAnswer(option) {
+    if (!CHOICE_LETTERS.includes(option) || attempts.has(question.id)) return;
+    stopCountdown();
+    saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
+    applyAttempt();
+    result.focus({ preventScroll: true });
+  }
 
   function applyAttempt() {
     const attempt = attempts.get(question.id);
     const answered = Boolean(attempt);
     const correct = choice.answers.includes(attempt?.option);
+    if (answered) stopCountdown();
     for (const { label, input } of controls) {
       input.checked = input.value === attempt?.option;
       if (answered && choice.answers.includes(input.value)) label.dataset.state = "correct";
@@ -924,14 +977,13 @@ function questionQuiz(question, choice) {
     }
   }
 
-  options.addEventListener("change", () => { submit.disabled = false; });
+  options.addEventListener("change", () => {
+    submit.disabled = false;
+    startCountdown();
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const option = new FormData(form).get("option");
-    if (!CHOICE_LETTERS.includes(option)) return;
-    saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
-    applyAttempt();
-    result.focus({ preventScroll: true });
+    submitAnswer(new FormData(form).get("option"));
   });
   retry.addEventListener("click", () => {
     saveAttempt(question.id, null);
