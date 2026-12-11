@@ -1,6 +1,9 @@
 import { fishCount, onProgressChange } from '../progress.js';
 import { createSchool } from './shore-fish.js';
 import { createWaterPhysics } from './water-physics.js';
+import { createWaterline } from './waterline.js';
+import { createDeviceGravity } from './device-gravity.js';
+import { connectGravityControls } from './sensor-controls.js';
 
 const get = id => document.getElementById(id);
 const canvas = get('ocean');
@@ -16,16 +19,27 @@ let paused = choice === null ? preference.matches : choice === '1';
 let count = fishCount(), elapsed = 0, lastFrame = null, frame = 0;
 let tide = null;
 const physics = createWaterPhysics(expedition, (x, y, strength) => tide?.disturb(x,y,strength,elapsed));
+const waterline = createWaterline(expedition.querySelector('.water-stage'));
+const gravityControls = connectGravityControls();
+const deviceGravity = createDeviceGravity({
+  onChange(pose) {
+    if (waterline.setGravity(pose, paused)) requestFrame();
+  },
+  onStatus: gravityControls.update,
+});
+gravityControls.bind(deviceGravity);
 
 function requestFrame() {
   if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
 }
 function draw(now) {
   frame = 0;
-  if (!paused && lastFrame !== null) elapsed += Math.min(.09, (now-lastFrame) / 1000);
+  const dt = !paused && lastFrame !== null ? Math.min(.09, (now-lastFrame) / 1000) : 0;
+  elapsed += dt;
   lastFrame = now;
   const {x,y} = physics.displacement;
-  school.render(elapsed, count, x, y);
+  const habitat = waterline.render(dt, elapsed, physics.displacement, paused);
+  school.render(elapsed, count, x, y, habitat);
   if (tide) {
     try { tide.render(elapsed, x, y); }
     catch { tide = null; get('tide').hidden = true; }
@@ -34,6 +48,7 @@ function draw(now) {
 }
 function resize() {
   tide?.resize();
+  waterline.resize();
   school.resize();
   requestFrame();
 }

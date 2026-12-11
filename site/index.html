@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#063e45">
+<meta name="theme-color" content="#cff1f0">
 <title>数海漫游</title>
 <link rel="stylesheet" href="./ocean/ocean.css">
 <script type="module" src="./splash3d.js"></script>
@@ -22,6 +22,10 @@
     </a>
   </h1>
   <div class="tools" role="group" aria-label="海洋场景设置">
+    <button id="gravity" type="button" hidden aria-label="启用平板重力感应" title="启用平板重力感应">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="14" height="15" rx="2.2" transform="rotate(-11 10 12)"/><path d="M5 14c2-1 4-1 6-.5s3.3.6 5.4-.2M20.5 7v9m-2.4-2.6 2.4 2.6 2-2.6"/></svg>
+      <span>重力感应</span>
+    </button>
     <button id="sound" type="button" aria-label="海浪声" aria-pressed="false" title="海浪声">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9h4l5-4v14l-5-4h-4z"/><path class="off" d="m16 9 5 6m0-6-5 6"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7m2.5-10a9 9 0 0 1 0 13"/></svg>
     </button>
@@ -32,6 +36,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="on" d="M9 4v5H4m11-5v5h5m0 6h-5v5m-6 0v-5H4"/></svg>
     </button>
   </div>
+  <div id="gravity-message" role="status" hidden></div>
   <p class="sr-only" id="status" role="status"></p>
 </main>
 </body>

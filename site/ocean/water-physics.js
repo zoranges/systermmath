@@ -196,7 +196,7 @@ export function createWaterPhysics(host, onImpact) {
 
   host.addEventListener('pointerdown', e => {
     if (e.button !== 0 || !e.isPrimary) { release(); return; }
-    if (paused || e.target.closest('a,button,input,select,textarea,[contenteditable="true"]')) return;
+    if (paused || !e.target.closest('.water-stage')) return;
     gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, startTime: performance.now(), dragging: false };
   }, listener);
   host.addEventListener('pointermove', e => {

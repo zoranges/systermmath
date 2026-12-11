@@ -5,9 +5,9 @@ const FRAMES = 16;
 const CELL_W = 96;
 const CELL_H = 48;
 const COATS = [
-  { back: '#365a60', flank: '#96b6b8', silver: '#e6f1e6', fin: '#799b9b', width: 1.0 },
-  { back: '#34515d', flank: '#a1bec5', silver: '#f2f0dd', fin: '#85a6ae', width: 0.86 },
-  { back: '#426364', flank: '#9fc0b8', silver: '#e1eee1', fin: '#82a5a0', width: 1.13 },
+  { back: '#204f59', flank: '#769ca1', silver: '#f2f5e1', fin: '#467779', width: 1.0 },
+  { back: '#193e51', flank: '#7d9fa8', silver: '#dfeff0', fin: '#547f88', width: 0.86 },
+  { back: '#335655', flank: '#81aa9e', silver: '#e6efe1', fin: '#5b8683', width: 1.13 },
 ];
 
 function paintFish(ctx, coat, phase) {
@@ -150,7 +150,7 @@ export function createSchool(canvas) {
     });
   }
 
-  function render(timeSeconds, count, driftX = 0, driftY = 0) {
+  function render(timeSeconds, count, driftX, driftY, habitat) {
     const total = Math.max(0, Math.floor(count));
     while (fish.length < total) addMember(fish.length);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -166,11 +166,12 @@ export function createSchool(canvas) {
       const bend = 2 * angle + g.phase;
       const drift = f.phase + clock * .51;
       const parallax = .59 - .24 * g.depth;
-      const x = width * (.5 + g.radius * Math.sin(angle) + f.offsetX) + 2 * Math.sin(drift) + driftX * parallax;
-      const y = height * (g.lane + .112 * Math.cos(angle) + .03 * Math.sin(bend) + f.offsetY)
-        + 2 * Math.cos(drift) + driftY * parallax;
-      const dx = width * g.radius * Math.cos(angle) * rate + 1.02 * Math.cos(drift);
-      const dy = height * (-.112 * Math.sin(angle) + .06 * Math.cos(bend)) * rate - 1.02 * Math.sin(drift);
+      const x = habitat.x + habitat.sx * (width * (.5 + g.radius * Math.sin(angle) + f.offsetX)
+        + 2 * Math.sin(drift) + driftX * parallax);
+      const y = habitat.y + habitat.sy * (height * (g.lane + .112 * Math.cos(angle) + .03 * Math.sin(bend) + f.offsetY)
+        + 2 * Math.cos(drift) + driftY * parallax);
+      const dx = habitat.sx * (width * g.radius * Math.cos(angle) * rate + 1.02 * Math.cos(drift));
+      const dy = habitat.sy * (height * (-.112 * Math.sin(angle) + .06 * Math.cos(bend)) * rate - 1.02 * Math.sin(drift));
       const speed = Math.hypot(dx, dy) || 1;
       const c = scale * dx / speed, s = scale * dy / speed;
       const frame = Math.floor((timeSeconds * f.beat + f.phase) * FRAMES / TAU) % FRAMES;
