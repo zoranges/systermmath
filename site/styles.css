@@ -970,62 +970,61 @@ h1, h2, p { margin: 0; }
   overflow: hidden;
 }
 
-.practice-reader-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .6rem 1rem;
-  padding: .8rem 1rem;
+.practice-intro {
+  padding: 1rem 1rem .9rem;
   border-bottom: 1px solid var(--line);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--wash);
 }
 
-.practice-question-title {
+.practice-intro-title {
   margin: 0;
   color: var(--ink);
-  font-size: 1.04rem;
-  line-height: 1.35;
+  font-size: 1.06rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
 }
 
-.practice-topic { margin-top: .16rem; color: var(--subtle); font-size: .81rem; }
+.practice-intro-note { margin-top: .18rem; color: var(--subtle); font-size: .81rem; }
 
-.practice-navigation {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .44rem;
-  color: var(--subtle);
-  font-size: .83rem;
-  font-variant-numeric: tabular-nums;
+.practice-scroll {
+  display: grid;
+  gap: .9rem;
+  padding: .9rem;
 }
 
-.practice-reader > .practice-navigation {
-  padding: .66rem 1rem;
-  border-top: 1px solid var(--line);
-}
-
-.practice-navigation label { display: inline-flex; min-width: 0; align-items: center; gap: .4rem; }
-
-.practice-jump-select, select.practice-jump {
-  width: 100%;
-  max-width: 14rem;
-  min-height: 2.55rem;
-  padding: .34rem .45rem;
-  border: 1px solid var(--control-line);
-  border-radius: .38rem;
-  color: var(--ink);
+.practice-card {
+  border: 1px solid var(--line);
+  border-radius: .75rem;
   background: var(--surface);
-  font-size: .86rem;
-  text-overflow: ellipsis;
+  overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 20rem;
 }
 
-.practice-content { min-width: 0; }
-.practice-content > .question-detail { padding: 1.18rem 1rem 1rem; }
-.practice-content > .main-status { margin: .8rem 1rem; }
+.practice-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem .9rem;
+  padding: .58rem .9rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--wash);
+}
+
+.practice-card-label {
+  margin: 0;
+  color: var(--ink);
+  font-size: .87rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-card-topic { color: var(--subtle); font-size: .78rem; }
+
+.practice-card-body { padding: .95rem .95rem 1.05rem; }
+.practice-loading { color: var(--subtle); font-size: .85rem; }
 
 .question-list {
   border: 1px solid var(--line);

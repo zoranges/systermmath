@@ -60,7 +60,6 @@ const attempts = readAttempts();
 let questions = [];
 let years = [];
 let state;
-let activePracticeId;
 
 function element(tag, className, value) {
   const node = document.createElement(tag);
@@ -119,7 +118,6 @@ function readUrl() {
   if (requestedMode === "practice" || requestedMode === "browse") mode = requestedMode;
   else if (requestedMode === "paper" && years.includes(year)) mode = "paper";
   else if (requestedMode === "matrix" && !target) mode = "matrix";
-  activePracticeId = target;
   state = {
     mode,
     scope: topics.has(scope) || subjects.has(scope) ? scope : "",
@@ -133,8 +131,7 @@ function readUrl() {
 
 function updateState(changes, { replace = false, focus = false, target } = {}) {
   state = { ...state, page: 1, ...changes };
-  const retained = !target && state.mode === "practice" && matchingQuestions().some(question => question.id === activePracticeId);
-  const questionId = retained ? activePracticeId : target;
+  const questionId = target;
   if (replace) history.replaceState(null, "", makeUrl(state, questionId));
   else history.pushState(null, "", makeUrl(state, questionId));
   render(questionId, Boolean(target));
@@ -417,74 +414,89 @@ function render(target, focusQuestion) {
 
 function renderPractice(matched, target, focusQuestion) {
   ui.practiceReader.replaceChildren();
-  if (!matched.length) {
-    activePracticeId = undefined;
-    return;
-  }
-  const matchingIndex = matched.findIndex(question => question.id === target);
-  const position = matchingIndex === -1 ? (state.page - 1) * PAGE_SIZE : matchingIndex;
-  const question = matched[position];
-  activePracticeId = question.id;
+  if (!matched.length) return;
 
-  const questionLabel = item => `${item.year} 年 · 第 ${item.number} 题`;
-  const header = element("div", "practice-reader-header");
-  const heading = element("div", "practice-heading");
-  const title = element("h3", "practice-question-title", questionLabel(question));
-  title.id = "q-" + question.id;
+  const intro = element("div", "practice-intro");
+  const title = element("h3", "practice-intro-title", state.scope && topics.has(state.scope) ? topics.get(state.scope).label : "全部选择题");
+  title.id = "practice-title";
   title.tabIndex = -1;
-  heading.append(title, element("p", "practice-topic", topics.get(question.topic)?.label));
+  intro.append(
+    title,
+    element("p", "practice-intro-note", `共 ${matched.length} 题 · 向下滚动逐题作答，答案保存在本机`),
+  );
 
-  const nav = element("nav", "practice-navigation");
-  nav.setAttribute("aria-label", "练习题目导航");
-  const goTo = id => updateState({}, { target: id });
-  const previous = element("button", "page-button", "上一题");
-  const next = element("button", "page-button", "下一题");
-  previous.type = next.type = "button";
-  previous.disabled = position === 0;
-  next.disabled = position === matched.length - 1;
-  previous.addEventListener("click", () => goTo(matched[position - 1].id));
-  next.addEventListener("click", () => goTo(matched[position + 1].id));
-  const jump = element("label", "practice-jump");
-  const select = element("select", "practice-jump-select");
-  for (const [index, item] of matched.entries()) {
-    const option = element("option", "", `${index + 1}/${matched.length} · ${item.id}`);
-    option.value = item.id;
-    select.append(option);
+  const list = element("div", "practice-scroll");
+  const cards = [];
+  for (const question of matched) {
+    const card = element("article", "practice-card");
+    card.id = "q-" + question.id;
+    const head = element("header", "practice-card-head");
+    const label = element("h4", "practice-card-label", `${question.year} 年 · 第 ${question.number} 题`);
+    label.tabIndex = -1;
+    head.append(label, element("span", "practice-card-topic", topics.get(question.topic)?.label ?? ""));
+    const body = element("div", "practice-card-body");
+    body.append(element("p", "practice-loading", "正在加载题目…"));
+    card.append(head, body);
+    list.append(card);
+    cards.push({ question, card, body });
   }
-  select.value = question.id;
-  select.addEventListener("change", () => goTo(select.value));
-  jump.append(element("span", "visually-hidden", "跳到题目"), select);
-  nav.append(previous, jump, next);
-  header.append(heading, nav);
-
-  const body = element("div", "practice-content");
-  const status = element("p", "main-status", "正在加载题目…");
-  status.setAttribute("role", "status");
-  body.append(status);
   ui.practiceReader.setAttribute("aria-labelledby", title.id);
-  ui.practiceReader.append(header, body);
-  const loadPracticeQuestion = async () => {
-    status.textContent = "正在加载题目…";
-    try {
-      const choice = await loadYearEntry("practice", question);
-      if (body.isConnected) body.replaceChildren(questionDetail(question, choice, true));
-    } catch {
-      if (!body.isConnected) return;
-      status.textContent = "题目加载失败，可以重试。";
+  ui.practiceReader.append(intro, list);
+
+  const fill = (item) => {
+    if (item.body.dataset.state) return;
+    item.body.dataset.state = "loading";
+    loadYearEntry("practice", item.question).then((choice) => {
+      if (!item.body.isConnected) return;
+      item.body.replaceChildren(questionQuiz(item.question, choice));
+    }, () => {
+      if (!item.body.isConnected) return;
+      delete item.body.dataset.state;
+      const message = element("p", "practice-loading", "题目加载失败。");
       const retry = element("button", "text-button", "重试");
       retry.type = "button";
-      retry.addEventListener("click", loadPracticeQuestion);
-      status.append(" ", retry);
-    }
-  };
-  loadPracticeQuestion();
-
-  if (focusQuestion) {
-    requestAnimationFrame(() => {
-      if (!title.isConnected) return;
-      title.scrollIntoView({ block: "nearest" });
-      title.focus({ preventScroll: true });
+      retry.addEventListener("click", () => {
+        message.replaceWith(element("p", "practice-loading", "正在加载题目…"));
+        fill(item);
+      });
+      message.append(" ", retry);
+      item.body.replaceChildren(message);
     });
+  };
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const item = cards[Number(entry.target.dataset.index)];
+        if (!item) continue;
+        observer.unobserve(entry.target);
+        fill(item);
+      }
+    }, { rootMargin: "800px 0px" });
+    for (const [index, item] of cards.entries()) {
+      item.card.dataset.index = index;
+      observer.observe(item.card);
+    }
+    // Render the first screenful eagerly so the page never waits on scrolling.
+    for (const item of cards.slice(0, 6)) {
+      observer.unobserve(item.card);
+      fill(item);
+    }
+  } else {
+    for (const item of cards) fill(item);
+  }
+
+  const focused = target ? cards.find(item => item.question.id === target) : undefined;
+  if (focused) {
+    fill(focused);
+    requestAnimationFrame(() => {
+      if (!focused.card.isConnected) return;
+      focused.card.scrollIntoView({ block: "start" });
+      focused.card.querySelector(".practice-card-label")?.focus({ preventScroll: true });
+    });
+  } else if (focusQuestion) {
+    requestAnimationFrame(() => title.focus({ preventScroll: true }));
   }
 }
 
@@ -955,7 +967,6 @@ function connectControls() {
       event.preventDefault();
       if (state.mode !== mode) {
         const filters = mode === "matrix" ? { scope: "", q: "", year: "" } : {};
-        if (mode === "matrix") activePracticeId = undefined;
         updateState({ ...filters, mode, kind: "" }, { focus: true });
       }
     });
