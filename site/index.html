@@ -27,7 +27,20 @@ body {
   background: radial-gradient(ellipse at 80% 88%, #11685f, transparent 53%),
     linear-gradient(140deg, #0b2337, #143b50);
 }
-.tides { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+.tides {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent 12%, black 48% 82%, transparent 99%);
+}
+@media (max-width: 42rem) {
+  .tides {
+    mask-image: radial-gradient(ellipse 58% 20% at 50% 40%, transparent 38%, black 100%),
+      linear-gradient(transparent 12%, black 48% 82%, transparent 99%);
+    mask-composite: intersect;
+  }
+}
 .splash-inner {
   position: relative;
   display: grid;
