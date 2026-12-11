@@ -15,7 +15,6 @@ const kinds = {
 
 const byId = (id) => document.getElementById(id);
 const ui = {
-  introduction: document.querySelector(".introduction"),
   matrixMode: byId("matrix-mode"),
   browseMode: byId("browse-mode"),
   practiceMode: byId("practice-mode"),
@@ -383,7 +382,6 @@ function render(target, focusQuestion) {
   // dumping all 519 questions, and only expands into a list once a year, topic,
   // search term or page is chosen.
   const archiveView = !practice && !filtered && !state.scope && !target && state.page === 1;
-  ui.introduction.hidden = practice || !archiveView;
   ui.paperArchive.hidden = practice || !archiveView;
   ui.list.hidden = practice || archiveView || matched.length === 0;
   ui.practiceReader.hidden = !practice || matched.length === 0;

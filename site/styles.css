@@ -577,7 +577,6 @@ body:has(#splash) { overflow: hidden; }
   align-items: end;
   gap: .72rem 1.25rem;
   padding: .9rem 0 .85rem;
-  border-top: 1px solid var(--line);
 }
 
 .matrix-heading h2 {
@@ -1607,6 +1606,7 @@ body {
 .introduction { padding-top: 3.5rem; padding-bottom: 2rem; }
 
 .workspace:has(> .introduction[hidden]) > .browser { padding-top: 2.4rem; }
+.workspace:has(> .introduction[hidden]) > .topic-overview { padding-top: 2.6rem; }
 .workspace:has(> .introduction[hidden]) > .syllabus .syllabus-inner { padding-top: 2.2rem; }
 
 .introduction h1 {
