@@ -309,7 +309,7 @@ function updateScope() {
   ui.syllabusSummary.textContent = note;
   const pdfPage = topic?.pages?.pdf?.[0];
   ui.syllabusPages.hash = pdfPage ? "page=" + pdfPage : "";
-  ui.syllabusPages.textContent = pageRange ? "查看大纲原文第 " + pageRange + " 页" : "";
+  ui.syllabusPages.textContent = pageRange ? "阅读大纲排印版第 " + pageRange + " 页" : "";
   ui.syllabusPages.parentElement.hidden = !pageRange;
 }
 

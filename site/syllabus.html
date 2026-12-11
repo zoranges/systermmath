@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>2026 年数学考试大纲 · 数海漫游</title>
+  <link rel="stylesheet" href="./assets/syllabus-pages/fonts.css">
+  <link rel="stylesheet" href="./syllabus.css">
+  <script type="module" src="./syllabus.js"></script>
+</head>
+<body>
+  <a class="syllabus-skip" href="#syllabus-sheet">跳到大纲正文</a>
+  <header class="syllabus-masthead">
+    <div class="syllabus-bar">
+      <a data-syllabus-bank href="./bank.html" class="syllabus-back">
+        <span aria-hidden="true">‹</span> 返回题库
+      </a>
+      <h1>2026 年数学考试大纲</h1>
+      <a data-syllabus-download href="./assets/exam-syllabus-typeset.pdf" download="Mathematics_Exam_Syllabus_2026_Typeset.pdf">下载 PDF</a>
+    </div>
+  </header>
+  <main class="syllabus-reader">
+    <nav class="syllabus-tools" aria-label="大纲阅读工具">
+      <form id="syllabus-pagination" class="syllabus-pager">
+        <button type="button" id="syllabus-prev" aria-label="上一页" title="上一页" disabled>‹</button>
+        <label>
+          <span class="syllabus-sr">页码</span>
+          <input id="syllabus-page" type="number" min="1" max="158" step="1" required inputmode="numeric" value="1">
+        </label>
+        <span class="syllabus-total">/ 158</span>
+        <button type="submit" class="syllabus-jump">跳转</button>
+        <button type="button" id="syllabus-next" aria-label="下一页" title="下一页">›</button>
+      </form>
+      <button type="button" id="syllabus-zoom" aria-pressed="false">放大</button>
+    </nav>
+    <p id="syllabus-status" class="syllabus-sr" aria-live="polite" role="status"></p>
+    <div id="syllabus-error" hidden>
+      <span>此页未能载入。</span>
+      <button id="syllabus-retry" type="button">重试</button>
+    </div>
+    <div id="syllabus-viewport" class="syllabus-viewport">
+      <article id="syllabus-sheet" class="syllabus-sheet" aria-label="大纲正文" aria-busy="true" tabindex="-1"></article>
+    </div>
+    <noscript><p>请启用 JavaScript 以阅读电子版，或下载上方 PDF。</p></noscript>
+  </main>
+</body>
+</html>

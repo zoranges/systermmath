@@ -4,7 +4,7 @@ Mathematics I past papers from 2000 through 2022, organized by the 2026 entrance
 
 The bank contains **519 questions** across **22 syllabus topics**. All **179 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
 
-Open **大纲原文** in the question bank to view the [original 2026 mathematics exam syllabus](site/assets/exam-syllabus.pdf). Each topic’s **大纲考试要点** links to the relevant pages of the original PDF.
+Open **大纲排印版** in the question bank to read the [newly typeset 2026 syllabus](site/syllabus.html) or [download its PDF](site/assets/exam-syllabus-typeset.pdf). Each topic’s **大纲考试要点** opens its first relevant page. The edition follows the dimensions, line positions and pagination of the [source scan](site/assets/exam-syllabus.pdf). The 158 supplied pages skip printed folios 128–129, 148–149 and 152–153 in the appendix.
 
 The home page centers the project title on a white upper half. A strip of sunlit sand begins at the midpoint and gives way to a shallow snorkeling cove across the bottom third, where ten small fish swim. Tap the water to make a ripple or select the title and arrow to enter the bank. Submitting a multiple-choice answer or marking a fill-in or written question complete adds one fish per distinct question. The bank’s name links back to the beach. Progress is saved in the same browser and includes previously submitted answers.
 
