@@ -195,7 +195,9 @@ if (process.argv.includes('--math-smoke')) {
   console.log(`Checked ${expressionCount} formulas with ${warnings.length} rendering errors`);
 } else {
   const taxonomy = readJson(join(analysis, 'taxonomy.json'));
-  const source = readJson(join(analysis, 'questions.json'));
+  const source = [...readJson(join(analysis, 'questions.json')), ...readJson(join(analysis, 'questions-supplement.json'))];
+  const scoresById = new Map(source.filter(question => Number.isInteger(question.score))
+    .map(question => [question.id, question.score]));
   const correctionFile = join(analysis, 'choice-corrections.json');
   const corrections = existsSync(correctionFile) ? readJson(correctionFile) : {};
   const labels = {};
@@ -217,8 +219,8 @@ if (process.argv.includes('--math-smoke')) {
     const [topic, ...related] = assigned;
     return { id, year, number, label, kind, text, html: renderQuestion(text, id), topic, related, page };
   });
-  if (questions.length !== 519 || Object.keys(labels).length !== questions.length) {
-    throw new Error(`Expected 519 questions and classifications; found ${questions.length} questions, ${Object.keys(labels).length} classifications`);
+  if (Object.keys(labels).length !== questions.length) {
+    throw new Error(`Expected ${questions.length} classifications; found ${Object.keys(labels).length}`);
   }
   if (new Set(questions.map(question => question.id)).size !== questions.length) throw new Error('Duplicate question ID');
   mkdirSync(site, { recursive: true });
@@ -235,7 +237,7 @@ if (process.argv.includes('--math-smoke')) {
   const images = join(site, 'images');
   mkdirSync(images, { recursive: true });
   const referencedImages = new Set(questions.flatMap(question =>
-    [...question.text.matchAll(/\]\(images\/(page-\d{3}-\d{2}\.svg)\)/g)].map(match => match[1])));
+    [...question.text.matchAll(/\]\(images\/((?:page-\d{3}-\d{2}|supplement-\d{4}-[a-f0-9]+)\.svg)\)/g)].map(match => match[1])));
   for (const filename of referencedImages) {
     const origin = join(project, 'booklet/images', filename);
     if (!existsSync(origin)) throw new Error(`Missing diagram: ${filename}`);
@@ -301,7 +303,12 @@ if (process.argv.includes('--math-smoke')) {
         const expected = kindTitles[question.kind];
         let heading = structure.sections[headingIndex];
         if (heading?.title === expected) headingIndex += 1;
-        else heading = { label: '', title: expected, note: '' };
+        else {
+          const scored = list.filter(item => item.kind === question.kind && scoresById.has(item.id));
+          const points = scored.reduce((sum, item) => sum + scoresById.get(item.id), 0);
+          heading = { label: scored.length ? ['一', '二', '三'][sections.length] : '', title: expected,
+            note: scored.length ? '共 ' + scored.length + ' 题，' + points + ' 分' : '' };
+        }
         section = { label: heading.label, title: heading.title, note: heading.note, kind: question.kind, questions: [] };
         sections.push(section);
       }
@@ -312,7 +319,7 @@ if (process.argv.includes('--math-smoke')) {
         entry.options = choice.options;
         delete entry.html;
       }
-      const score = structure.scores.get(normalizeLabel(question.label));
+      const score = scoresById.get(question.id) ?? structure.scores.get(normalizeLabel(question.label));
       if (score) entry.score = score;
       section.questions.push(entry);
     }
@@ -326,6 +333,9 @@ if (process.argv.includes('--math-smoke')) {
     writeGzippedJson(join(paperDirectory, `${year}.json`), {
       year,
       sections: sections.map(({ kind, ...rest }) => rest),
+      ...(list.some(question => scoresById.has(question.id)) ? {
+        source: 'https://github.com/TsekaLuk/Kaoyan-Math1-Papers/tree/3151b4a',
+      } : {}),
     });
   }
   writeGzippedJson(join(site, 'catalog.json'), { ...bank, questions: catalogQuestions });

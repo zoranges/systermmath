@@ -2,7 +2,7 @@
 export const ATTEMPTS_KEY = "math-i-practice-v1";
 export const INITIAL_FISH = 10;
 const prefix = "math-i-completed-v1:";
-const questionId = /^20(?:0\d|1\d|2[0-2])-(?:0[1-9]|[1-9]\d)$/u;
+const questionId = /^20(?:0\d|1\d|2[0-5])-(?:0[1-9]|[1-9]\d)$/u;
 const unsaved = new Set();
 const subscribers = new Set();
 let completed = new Set();

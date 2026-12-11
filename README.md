@@ -2,9 +2,9 @@
 
 [Open 数海漫游 on HTTPS](https://zoranges.github.io/systermmath/)
 
-Mathematics I past papers from 2000 through 2022, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with browser-saved progress.
+Mathematics I past papers from 2000 through 2025, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with browser-saved progress.
 
-The bank contains **519 questions** across **22 syllabus topics**. All **179 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
+The bank contains **585 questions** across **22 syllabus topics**. All **209 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
 
 Open **大纲排印版** in the question bank to read the [newly typeset 2026 syllabus](site/syllabus.html) or [download its PDF](site/assets/exam-syllabus-typeset.pdf). Each topic’s **大纲考试要点** opens its first relevant page. The edition follows the dimensions, line positions and pagination of the [source scan](site/assets/exam-syllabus.pdf). The 158 supplied pages skip printed folios 128–129, 148–149 and 152–153 in the appendix.
 
@@ -32,6 +32,8 @@ Open [the local site](http://127.0.0.1:5010/). To rebuild the static data and as
 | `site/` | Built website, all yearly question and practice files, diagrams, KaTeX assets, and the [typeset booklet PDF](site/assets/exam-papers.pdf) |
 | `booklet/` | Editable Markdown and LaTeX, TikZ and SVG figures, and the [editable source ZIP](booklet/Graduate_Entrance_Exam_Math_I_2000-2022_Editable_Source.zip) |
 | `sources/` | The 79 original exam pages, page-number mappings, and PaddleOCR text and layout blocks |
+
+The 2023–2025 papers have separate web layouts. Their source and license are documented in [the supplement notes](sources/supplement-2023-2025.md).
 
 ## Rebuild the booklet and question index
 

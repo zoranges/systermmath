@@ -654,7 +654,7 @@ function paperOptions(options) {
   return list;
 }
 
-function paperSheet(year, sections) {
+function paperSheet(year, sections, source) {
   const sheet = element("article", "paper-sheet");
   sheet.setAttribute("aria-label", year + " 年数学一原卷");
 
@@ -698,7 +698,16 @@ function paperSheet(year, sections) {
     sheet.append(block);
   }
 
-  sheet.append(element("footer", "paper-colophon", "共 " + total + " 题 · 原版 LaTeX 排版复刻"));
+  const footer = element("footer", "paper-colophon", "共 " + total + " 题 · " +
+    (source ? "LaTeX 排版" : "原版 LaTeX 排版复刻"));
+  if (source) {
+    const attribution = element("a", "", "TsekaLuk 真题转录来源");
+    attribution.href = source;
+    const license = element("a", "", "CC BY-NC-SA 4.0");
+    license.href = "https://creativecommons.org/licenses/by-nc-sa/4.0/";
+    footer.append(" · ", attribution, " · ", license);
+  }
+  sheet.append(footer);
   return sheet;
 }
 
@@ -749,7 +758,7 @@ function renderPaper() {
 
   loadPaper(year).then((paper) => {
     if (!stage.isConnected) return;
-    const sheet = paperSheet(year, paper.sections ?? []);
+    const sheet = paperSheet(year, paper.sections ?? [], paper.source);
     stage.replaceChildren(sheet);
     fitMath(sheet);
   }, () => {
