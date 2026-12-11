@@ -1,10 +1,10 @@
 .study {
-  --navy: #173852;
-  --teal: #096b68;
+  --navy: var(--ink);
+  --teal: var(--accent-strong);
   --muted: #596977;
-  --edge: #dce3e7;
+  --edge: var(--line);
   --book: "Times New Roman", "Source Han Serif SC", "Songti SC", SimSun, serif;
-  background: #f3f6f7;
+  background: #f3f6f8;
   color: #182532;
   letter-spacing: normal;
   font-size: 1rem;
@@ -34,7 +34,7 @@
   background: white;
   border-bottom: 1px solid var(--edge);
 }
-.study-header a { margin-right: auto; padding-left: 0; line-height: 1.7; }
+.study-header a { margin-right: auto; color: var(--teal); padding-left: 0; line-height: 1.7; }
 .switch { background: #eff3f5; border-radius: .65rem; padding: .2rem; gap: .1rem; }
 .switch button { min-height: 2.1rem; white-space: nowrap; }
 #collection { width: 15rem; }
@@ -91,10 +91,22 @@
 .study-options label:has(:focus-visible) { outline: 2px solid var(--teal); }
 .study-options label[data-result=right] { border-color: #80baad; background: #effaf6; }
 .study-options label[data-result=wrong] { border-color: #e6b4aa; background: #fff5f3; }
-.letter { color: var(--navy); font-weight: bold; }
+.letter {
+  display: grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  background: #edf3f6;
+  border-radius: 50%;
+  color: var(--navy);
+  font: 600 .88rem/1 var(--sans);
+}
+.study-options label:has(:checked) .letter { background: var(--navy); color: white; }
+.study-options label[data-result=right] .letter { background: var(--teal); color: white; }
+.study-options label[data-result=wrong] .letter { background: var(--error); color: white; }
 .grading { justify-content: flex-end; font: .9rem/1.55 var(--sans); }
 .grading button, .step button { border-color: var(--edge); }
-#draft { margin-top: 2rem; }
+#draft { margin-top: 1.65rem; padding-top: 1.25rem; border-top: 1px solid var(--edge); }
 #draft header { flex-wrap: wrap; padding-bottom: .5rem; }
 #draft h2, #solution summary { color: var(--navy); font: 600 1rem/1.55 var(--sans); }
 #saved { color: var(--muted); font-size: .76rem; }
@@ -115,7 +127,24 @@
 .pages button { font-size: 1.2rem; }
 .pages #append { font-size: .84rem; }
 #solution { margin: 1.2rem 0 2rem; border-block: 1px solid var(--edge); }
-#solution summary { cursor: pointer; padding: 1rem .1rem; }
+#solution summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.1rem .1rem;
+}
+#solution summary::-webkit-details-marker { display: none; }
+#solution summary::after {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  margin-right: .4rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#solution[open] summary::after { transform: rotate(225deg); }
 #solution[open] summary { color: var(--teal); }
 #reasoning { padding: .35rem 0 1.6rem; font-size: 1.09rem; }
 #reasoning .solution-equation {
@@ -149,4 +178,5 @@
   .study-header a { white-space: nowrap; }
   .study-options label { padding-inline: .7rem; }
   #paper { aspect-ratio: 1.1; }
+  #subject { font-size: .8rem; line-height: 1.7; }
 }

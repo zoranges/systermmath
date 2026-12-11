@@ -8,6 +8,7 @@
   <title>数海漫游 · 考研数学一历年真题库</title>
   <link rel="stylesheet" href="./assets/katex/katex.min.css">
   <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./tides.js"></script>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./ink.js"></script>
 </head>
@@ -17,7 +18,7 @@
   <header class="masthead">
     <div class="masthead-inner">
       <a class="wordmark" href="./" aria-label="返回数海漫游，查看鱼群">
-        <span class="book-mark" aria-hidden="true"></span>
+        <span class="book-mark" aria-hidden="true">∫</span>
         <span>数海漫游</span>
         <span class="shoal-count" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12s4-6 9-6c3 0 5 2 6 4l4-3v10l-4-3c-1 2-3 4-6 4-5 0-9-6-9-6Z"/><circle cx="8.4" cy="11" r=".8" fill="currentColor" stroke="none"/></svg><span id="fish-count">10</span></span>
       </a>
@@ -84,8 +85,10 @@
 
     <section class="browser" id="question-browser" aria-labelledby="results-title">
       <div class="results-heading">
+        <canvas class="tides" aria-hidden="true"></canvas>
         <h2 id="results-title" tabindex="-1">全部真题</h2>
         <div class="results-meta">
+          <progress id="answer-meter" aria-label="答题进度" hidden></progress>
           <p id="practice-progress" class="practice-progress" role="status" hidden></p>
           <p id="result-count" class="result-count" role="status"></p>
         </div>
@@ -103,7 +106,7 @@
           <span>搜索</span>
           <span class="search-input">
             <span class="search-mark" aria-hidden="true"></span>
-            <input id="search" type="search" name="q" placeholder="题干、考点或题号" autocomplete="off">
+            <input id="search" type="search" name="q" placeholder="搜索题干、考点或题号" autocomplete="off">
           </span>
         </label>
         <label class="field">
@@ -132,7 +135,7 @@
       </section>
       <div class="practice-layout" id="practice-layout" hidden>
         <section id="practice-reader" class="practice-reader" hidden></section>
-        <aside class="practice-rail" id="practice-rail" aria-label="作答热力图"></aside>
+        <aside class="practice-rail" id="practice-rail" aria-label="答题卡"></aside>
       </div>
       <ul class="question-list" id="question-list" aria-label="真题列表" hidden></ul>
       <nav id="pagination" class="pagination" aria-label="真题列表分页" hidden></nav>

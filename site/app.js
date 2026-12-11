@@ -264,6 +264,9 @@ function buildScopeNav() {
   }
 
   ui.scopeNav.replaceChildren(nav);
+  if (matchMedia("(min-width: 60rem)").matches && !new URLSearchParams(location.search).has("scope")) {
+    setSubjectMenu(subjects.keys().next().value, true);
+  }
 }
 
 function updateScope() {
@@ -282,7 +285,8 @@ function updateScope() {
 
   if (topic) setSubjectMenu(topic.subject, true);
   if (subject) setSubjectMenu(subject.id, true);
-  ui.resultsTitle.textContent = topic?.label ?? subject?.label ?? allLabel;
+  const yearLabel = state.year ? state.year + (practice ? " 年选择题" : " 年真题") : allLabel;
+  ui.resultsTitle.textContent = topic?.label ?? subject?.label ?? yearLabel;
 
   const note = topic?.summary || "";
   const pages = topic?.pages?.printed;
@@ -364,6 +368,8 @@ function matchingQuestions(query = parseQuery(state.q)) {
 
 function updatePracticeProgress(matched = matchingQuestions()) {
   ui.practiceProgress.hidden = state.mode !== "practice";
+  const meter = byId("answer-meter");
+  meter.hidden = ui.practiceProgress.hidden || !matched.length;
   if (ui.practiceProgress.hidden) return;
   let answered = 0;
   let correct = 0;
@@ -372,6 +378,8 @@ function updatePracticeProgress(matched = matchingQuestions()) {
     if (attempt) answered += 1;
     if (attempt?.correct) correct += 1;
   }
+  meter.max = Math.max(1, matched.length);
+  meter.value = answered;
   ui.practiceProgress.textContent = `已作答 ${answered} / ${matched.length} · 答对 ${correct}`;
   renderPracticeRail(matched);
 }
@@ -380,8 +388,15 @@ function renderPracticeRail(matched) {
   const rail = ui.practiceRail;
   if (!rail || state.mode !== "practice") return;
 
-  const grid = element("div", "practice-heat");
+  const scrollTop = rail.scrollTop;
+  const fragment = document.createDocumentFragment();
+  fragment.append(element("h3", "rail-title", "答题卡"));
+  let grid;
   matched.forEach((question, index) => {
+    if (question.year !== matched[index - 1]?.year) {
+      grid = element("div", "practice-heat");
+      fragment.append(element("h4", "rail-year", question.year + " 年"), grid);
+    }
     const attempt = attempts.get(question.id);
     const cell = element("button", "practice-heat-cell", String(index + 1));
     cell.type = "button";
@@ -399,7 +414,8 @@ function renderPracticeRail(matched) {
     grid.append(cell);
   });
 
-  rail.replaceChildren(grid);
+  rail.replaceChildren(fragment);
+  rail.scrollTop = scrollTop;
 }
 
 function updateMode() {
@@ -470,6 +486,7 @@ function render(target, focusQuestion) {
     ui.list.hidden = ui.practiceLayout.hidden = ui.paperArchive.hidden = ui.pagination.hidden = true;
     ui.resultCount.textContent = "";
     ui.practiceProgress.hidden = true;
+    byId("answer-meter").hidden = true;
     setStatus("正在加载搜索数据…");
     prepareSearch().then(() => {
       if (state === requested) render(target, focusQuestion);
@@ -550,11 +567,6 @@ function renderPractice(matched, target, focusQuestion) {
   ui.practiceReader.replaceChildren();
   if (!matched.length) return;
 
-  const intro = element("div", "practice-intro");
-  intro.append(
-    element("p", "practice-intro-note", `共 ${matched.length} 题 · 向下滚动逐题作答，答案保存在本机`),
-  );
-
   const list = element("div", "practice-scroll");
   const cards = [];
   for (const [position, question] of matched.entries()) {
@@ -573,7 +585,7 @@ function renderPractice(matched, target, focusQuestion) {
     cards.push({ question, card, body });
   }
   ui.practiceReader.setAttribute("aria-label", "选择题练习");
-  ui.practiceReader.append(intro, list);
+  ui.practiceReader.append(list);
 
   fitObserver = "IntersectionObserver" in window
     ? new IntersectionObserver((entries) => {
@@ -1097,7 +1109,7 @@ function questionQuiz(question, choice) {
   submit.type = "submit";
   const retry = element("button", "quiz-retry", "重做此题");
   retry.type = "button";
-  buttons.append(submit, retry);
+  buttons.append(element("span", "submit-hint", "选中后 3 秒自动提交"), submit, retry);
   const result = element("p", "quiz-result");
   result.setAttribute("role", "status");
   result.tabIndex = -1;
