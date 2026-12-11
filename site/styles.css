@@ -1213,30 +1213,17 @@ h1, h2, p { margin: 0; }
 .quiz .quiz-option[data-state="incorrect"] { border-color: var(--error-line); background: var(--error-soft); }
 
 .quiz-option input[type="radio"] {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
   appearance: none;
-  border: 1.5px solid var(--control-line);
-  border-radius: 50%;
-  background: var(--surface);
-  transition: border-color .15s ease;
+  opacity: 0;
+  cursor: pointer;
 }
 
-.quiz-option input[type="radio"]:checked { border-color: var(--accent); }
-
-.quiz-option input[type="radio"]:checked::after {
-  content: "";
-  width: .52rem;
-  height: .52rem;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.quiz-option input[type="radio"]:disabled { opacity: .6; }
+.quiz-option input[type="radio"]:disabled { cursor: default; }
 .quiz-option input[type="radio"]:focus-visible { outline: none; }
 
 .quiz-timeout {
@@ -1246,9 +1233,9 @@ h1, h2, p { margin: 0; }
   z-index: 1;
   display: none;
   place-items: center;
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-top: -.575rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-top: -.65rem;
   border-radius: 50%;
   background: conic-gradient(var(--accent) calc(var(--left, 100) * 1%), var(--line) 0);
   pointer-events: none;
@@ -1281,10 +1268,16 @@ h1, h2, p { margin: 0; }
 
 .quiz-letter {
   flex: none;
-  min-width: .8rem;
-  color: var(--accent-strong);
-  font-size: .87rem;
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: #1d1d1f;
+  color: #ffffff;
+  font-size: .82rem;
   font-weight: 720;
+  line-height: 1;
 }
 
 .quiz-option-content {
@@ -1806,6 +1799,7 @@ body {
   .question-preview { -webkit-line-clamp: 2; font-size: .89rem; }
   .question-detail { padding: .85rem .68rem .75rem; }
   .quiz-option { gap: .5rem; padding-inline: .55rem; }
+  .quiz-timeout { left: .55rem; }
   .quiz-explanation { padding-top: .72rem; }
   .solution-equation { padding-inline: .65rem; }
   .pagination { gap: .35rem; }
