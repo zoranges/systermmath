@@ -1,5 +1,7 @@
 # 数海漫游 (systermmath)
 
+[Open 数海漫游 on HTTPS](https://zoranges.github.io/systermmath/)
+
 Mathematics I past papers from 2000 through 2022, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with browser-saved progress.
 
 The bank contains **519 questions** across **22 syllabus topics**. All **179 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
