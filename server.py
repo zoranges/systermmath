@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 GZIP_PATHS = {
     "/app.js",
     "/assets/katex/katex.min.css",
+    "/assets/vendor/three.module.min.js",
     "/bank.json",
     "/catalog.json",
     "/styles.css",

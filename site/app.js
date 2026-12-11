@@ -1097,12 +1097,12 @@ async function load() {
 
 const splashStartedAt = performance.now();
 const splashReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const splashMinimum = splashReduced ? 400 : 2000;
+const splashMinimum = splashReduced ? 400 : 2600;
 
 function startSplashTyping() {
   const target = byId("splash-typed-text");
   if (!target) return;
-  const message = "把每道真题，变成知识网络";
+  const message = "潜入题海，向深处求索";
   if (splashReduced) {
     target.textContent = message;
     return;
@@ -1130,5 +1130,5 @@ function dismissSplash() {
   }, wait);
 }
 
-setTimeout(startSplashTyping, splashReduced ? 0 : 460);
+setTimeout(startSplashTyping, splashReduced ? 0 : 640);
 load();

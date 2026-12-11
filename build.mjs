@@ -330,7 +330,7 @@ if (process.argv.includes('--math-smoke')) {
   }
   writeGzippedJson(join(site, 'catalog.json'), { ...bank, questions: catalogQuestions });
   writeGzippedJson(join(site, 'bank.json'), bank);
-  for (const asset of ['app.js', 'styles.css', 'assets/katex/katex.min.css']) {
+  for (const asset of ['app.js', 'styles.css', 'assets/katex/katex.min.css', 'assets/vendor/three.module.min.js']) {
     const path = join(site, asset);
     writeGzip(path, readFileSync(path));
   }
