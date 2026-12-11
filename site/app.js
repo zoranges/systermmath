@@ -1096,7 +1096,28 @@ async function load() {
 }
 
 const splashStartedAt = performance.now();
-const splashMinimum = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 1150;
+const splashReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const splashMinimum = splashReduced ? 400 : 2000;
+
+function startSplashTyping() {
+  const target = byId("splash-typed-text");
+  if (!target) return;
+  const message = "把每道真题，变成知识网络";
+  if (splashReduced) {
+    target.textContent = message;
+    return;
+  }
+  let index = 0;
+  const timer = setInterval(() => {
+    if (!target.isConnected) {
+      clearInterval(timer);
+      return;
+    }
+    index += 1;
+    target.textContent = message.slice(0, index);
+    if (index >= message.length) clearInterval(timer);
+  }, 48);
+}
 
 function dismissSplash() {
   const splash = byId("splash");
@@ -1105,8 +1126,9 @@ function dismissSplash() {
   const wait = Math.max(0, splashMinimum - (performance.now() - splashStartedAt));
   setTimeout(() => {
     splash.classList.add("is-leaving");
-    setTimeout(() => splash.remove(), 560);
+    setTimeout(() => splash.remove(), 620);
   }, wait);
 }
 
+setTimeout(startSplashTyping, splashReduced ? 0 : 460);
 load();
