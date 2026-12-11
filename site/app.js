@@ -304,7 +304,7 @@ function updateMode() {
   document.body.classList.toggle("matrix-mode", matrix);
   document.body.classList.toggle("practice-mode", practice);
   document.body.classList.toggle("paper-mode", paper);
-  document.title = paper ? `${state.year || years[0]} 年数学一 · 考研数学一历年真题` : BASE_TITLE;
+  document.title = paper ? `${state.year || years[0]} 年数学一原卷 · 数海无涯` : BASE_TITLE;
   ui.overview.hidden = !matrix;
   ui.paperReader.hidden = !paper;
   ui.questionBrowser.hidden = matrix || paper;
