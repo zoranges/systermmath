@@ -8,8 +8,27 @@ if (bankLink) {
   bank.hash = location.hash;
   location.replace(bank.href);
 } else {
-  import("./ocean/scene.js").catch(() => {
-    document.getElementById("status").textContent = "海洋场景未能加载，仍可进入题库。";
-    for (const button of document.querySelectorAll("button")) button.disabled = true;
-  });
+  const splash = document.getElementById("splash");
+  const typed = document.getElementById("splash-typed-text");
+  const practice = splash.querySelector(".splash-skip").href;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const text = "把每道真题，变成知识网络";
+
+  if (reduced) {
+    typed.textContent = text;
+    setTimeout(() => location.replace(practice), 600);
+  } else {
+    let length = 0;
+    function type() {
+      typed.textContent = text.slice(0, ++length);
+      if (length < text.length) setTimeout(type, 55);
+    }
+    setTimeout(type, 460);
+    splash.querySelector(".splash-bar").addEventListener("animationend",
+      () => splash.classList.add("is-leaving"), {once: true});
+    splash.addEventListener("animationend", event => {
+      if (event.target === splash && event.animationName === "splash-leave") location.replace(practice);
+    });
+    setTimeout(() => location.replace(practice), 3200);
+  }
 }

@@ -194,61 +194,15 @@ body {
   <span class="splash-mesh"></span>
   <span class="splash-glow"></span>
   <div class="splash-inner">
-    <p class="splash-eyebrow">MATH · 2000 — 2022</p>
+    <p class="splash-eyebrow">MATH · 2000 — 2025</p>
     <p class="splash-title">数海漫游</p>
     <p class="splash-typed"><span id="splash-typed-text"></span><span class="splash-caret"></span></p>
     <span class="splash-track"><span class="splash-bar"></span></span>
   </div>
-  <p class="splash-foot">519 道真题 · 22 个考点 · 2026 大纲</p>
-  <button class="splash-skip" id="splash-skip" type="button">进入题库 →</button>
+  <p class="splash-foot">585 道真题 · 22 个考点 · 2026 大纲</p>
+  <a class="splash-skip" href="./bank.html?mode=practice">进入题库 →</a>
 </div>
 
-<script>
-(function () {
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var target = document.getElementById("splash-typed-text");
-  var message = "把每道真题，变成知识网络";
-  var splash = document.getElementById("splash");
-  var bar = splash.querySelector(".splash-bar");
-  var leaving = false;
-
-  function startTyping() {
-    if (!target) return;
-    if (reduced) { target.textContent = message; return; }
-    var i = 0;
-    (function tick() {
-      target.textContent = message.slice(0, ++i);
-      if (i < message.length) setTimeout(tick, 55);
-    })();
-  }
-
-  function leave() {
-    if (leaving) return;
-    leaving = true;
-    splash.classList.add("is-leaving");
-  }
-
-  // 进度条动画结束 → 开始离场
-  bar.addEventListener("animationend", leave);
-  // 离场动画结束 → 跳转
-  splash.addEventListener("animationend", function (e) {
-    if (e.animationName === "splash-leave") {
-      window.location.href = "./bank.html?mode=practice";
-    }
-  });
-
-  document.getElementById("splash-skip").addEventListener("click", function () {
-    window.location.href = "./bank.html?mode=practice";
-  });
-
-  // reduced motion：进度条动画被禁用，直接监听不到 animationend，用短延时兜底
-  if (reduced) {
-    splash.addEventListener("animationend", function () {});
-    setTimeout(leave, 600);
-  }
-
-  setTimeout(startTyping, reduced ? 0 : 460);
-})();
-</script>
+<script type="module" src="./splash3d.js"></script>
 </body>
 </html>

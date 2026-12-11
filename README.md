@@ -1,6 +1,6 @@
 # 数海漫游 (systermmath)
 
-[Open 数海漫游 on HTTPS](https://zoranges.github.io/systermmath/)
+[Open 数海漫游 on HTTPS](https://zoranges.xyz/)
 
 Mathematics I past papers from 2000 through 2025, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with browser-saved progress.
 

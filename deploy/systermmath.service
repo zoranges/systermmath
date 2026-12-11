@@ -1,0 +1,22 @@
+[Unit]
+Description=数海漫游 Mathematics I question bank
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/srv/systermmath/current
+ExecStart=/usr/bin/python3.11 -I /srv/systermmath/current/server.py --bind 0.0.0.0 --port 5010
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
