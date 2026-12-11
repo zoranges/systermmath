@@ -1959,6 +1959,81 @@ body {
   stroke-linejoin: round;
 }
 
+/* ===== 笔型选择器 ===== */
+.ink-pen {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  height: 1.9rem;
+  padding: 0 .5rem 0 .4rem;
+  border: 0;
+  border-radius: .55rem;
+  background: transparent;
+  color: #1d1d1f;
+  cursor: pointer;
+  font: inherit;
+  transition: background .15s ease;
+}
+.ink-pen:hover { background: rgba(0, 0, 0, .06); }
+.ink-pen[aria-expanded="true"] { background: rgba(0, 0, 0, .08); }
+.ink-pen-icon { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; }
+.ink-pen-icon svg {
+  width: 1.05rem; height: 1.05rem;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.ink-pen-label { font-size: .78rem; font-weight: 500; letter-spacing: .02em; }
+.ink-pen-caret {
+  width: .8rem; height: .8rem; margin-left: .1rem;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+  opacity: .55;
+  transition: transform .15s ease;
+}
+.ink-pen[aria-expanded="true"] .ink-pen-caret { transform: rotate(180deg); }
+
+.ink-pen-menu {
+  position: absolute;
+  top: calc(100% + .35rem);
+  left: 0;
+  z-index: 10;
+  min-width: 8.5rem;
+  padding: .25rem;
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: .7rem;
+  background: rgba(255, 255, 255, .92);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .16);
+}
+.ink-pen-menu[hidden] { display: none; }
+
+.ink-pen-item {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  padding: .38rem .5rem;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: #1d1d1f;
+  cursor: pointer;
+  font: inherit;
+  font-size: .82rem;
+  text-align: left;
+  transition: background .12s ease;
+}
+.ink-pen-item:hover { background: rgba(0, 0, 0, .06); }
+.ink-pen-item.is-active { background: #1d1d1f; color: #fff; }
+.ink-pen-item svg {
+  width: 1.05rem; height: 1.05rem; flex: 0 0 auto;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.ink-pen-item span { line-height: 1; }
+
 .ink-sep {
   width: 1px;
   height: 1.1rem;

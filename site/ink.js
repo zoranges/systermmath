@@ -6,13 +6,60 @@
 const STORAGE_KEY = "math-i-ink-v1";
 const MAX_STORED_STROKES = 600;
 
-const TOOLS = {
-  pen: { label: "笔", alpha: 1, widthFactor: 1 },
-  highlighter: { label: "荧光笔", alpha: 0.32, widthFactor: 3.2 },
-  eraser: { label: "橡皮", alpha: 1, widthFactor: 1 },
+// 笔型：minW/maxW 是压力映射到宽度的区间（0..1 压力 → minW..maxW 倍 baseWidth），
+// widthFactor 为基础缩放，taper 为起收笔渐尖比例，texture 为颗粒感强度。
+const PENS = {
+  pencil: {
+    label: "铅笔", widthFactor: 1.0, minW: 0.42, maxW: 1.0,
+    alpha: 0.82, texture: 0.55, taper: 0.2, blend: "source-over",
+  },
+  pen: {
+    label: "中性笔", widthFactor: 1.0, minW: 0.34, maxW: 1.0,
+    alpha: 1, texture: 0, taper: 0.08, blend: "source-over",
+  },
+  brush: {
+    label: "毛笔", widthFactor: 1.5, minW: 0.1, maxW: 1.0,
+    alpha: 0.95, texture: 0.4, taper: 0.3, blend: "source-over",
+  },
+  marker: {
+    label: "马克笔", widthFactor: 2.3, minW: 0.8, maxW: 1.0,
+    alpha: 0.55, texture: 0.12, taper: 0, blend: "source-over",
+  },
+  highlighter: {
+    label: "荧光笔", widthFactor: 3.6, minW: 0.9, maxW: 1.0,
+    alpha: 0.3, texture: 0, taper: 0, blend: "source-over",
+  },
+  eraser: {
+    label: "橡皮", widthFactor: 7, minW: 0.5, maxW: 1.0,
+    alpha: 1, texture: 0, taper: 0, blend: "destination-out",
+  },
 };
 
-const COLORS = ["#1d1d1f", "#0071e3", "#cc0b1e", "#1d7a37", "#b86b00"];
+const PEN_ICONS = {
+  pencil: '<svg viewBox="0 0 24 24"><path d="M3 21l1.5-4.5L17 4l3 3L7.5 19.5 3 21Z"/><path d="M15 6l3 3"/></svg>',
+  pen: '<svg viewBox="0 0 24 24"><path d="M4 20l2.5-7.5L18 4l2 2-8.5 11.5L4 20Z"/><path d="M16 6l2 2"/></svg>',
+  brush: '<svg viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6 3-3Z"/><path d="M11 9l-7 7c-1 2 0 4 2 4s3-1 3-2l6-6"/><path d="M9 13c-1 1-2 2-3 2"/></svg>',
+  marker: '<svg viewBox="0 0 24 24"><path d="M4 20h12l4-4-4-8H8l-4 8v4Z"/><path d="M8 8l4-4"/></svg>',
+  highlighter: '<svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l10-10 3 3-10 10-4 1 1-4Z"/></svg>',
+  eraser: '<svg viewBox="0 0 24 24"><path d="m4 14 8-8 6 6-8 8H6l-2-4v-2Zm10-6 4 4"/></svg>',
+};
+
+const COLORS = ["#1d1d1f", "#0071e3", "#cc0b1e", "#1d7a37", "#b86b00", "#ffffff"];
+
+// 颗粒纹理（铅笔/毛笔用）
+const NOISE = (() => {
+  const size = 96;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const x = c.getContext("2d");
+  const img = x.createImageData(size, size);
+  for (let i = 0; i < img.data.length; i += 4) {
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 0;
+    img.data[i + 3] = Math.random() * 140;
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+})();
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -20,7 +67,7 @@ function clamp(value, min, max) {
 
 export function createInkOverlay() {
   const dpr = Math.max(1, window.devicePixelRatio || 1);
-  let tool = "pen";
+  let pen = "pen";
   let color = COLORS[0];
   let baseWidth = 3;
   let strokes = [];
@@ -62,17 +109,63 @@ export function createInkOverlay() {
     return b;
   };
 
-  const toolButtons = new Map();
-  for (const key of Object.keys(TOOLS)) {
-    const icons = {
-      pen: '<svg viewBox="0 0 24 24"><path d="m4 20 1.5-4.5L18 3l3 3L8.5 18.5 4 20Z"/></svg>',
-      highlighter: '<svg viewBox="0 0 24 24"><path d="M4 20h16M6 16l10-10 3 3-10 10-4 1 1-4Z"/></svg>',
-      eraser: '<svg viewBox="0 0 24 24"><path d="m4 14 8-8 6 6-8 8H6l-2-4v-2Zm10-6 4 4"/></svg>',
-    };
-    const btn = makeBtn(icons[key], TOOLS[key].label, () => setTool(key), key === tool);
-    toolButtons.set(key, btn);
-    bar.append(btn);
+  // 笔型选择器（下拉面板）
+  const penBtn = document.createElement("button");
+  penBtn.type = "button";
+  penBtn.className = "ink-pen";
+  penBtn.setAttribute("aria-haspopup", "listbox");
+  penBtn.setAttribute("aria-expanded", "false");
+  penBtn.innerHTML = '<span class="ink-pen-icon"></span><span class="ink-pen-label"></span><svg class="ink-pen-caret" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+  const penIconEl = penBtn.querySelector(".ink-pen-icon");
+  const penLabelEl = penBtn.querySelector(".ink-pen-label");
+
+  const penMenu = document.createElement("div");
+  penMenu.className = "ink-pen-menu";
+  penMenu.setAttribute("role", "listbox");
+  penMenu.hidden = true;
+  for (const key of Object.keys(PENS)) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "ink-pen-item" + (key === pen ? " is-active" : "");
+    item.setAttribute("role", "option");
+    item.dataset.pen = key;
+    item.innerHTML = PEN_ICONS[key] + "<span>" + PENS[key].label + "</span>";
+    item.addEventListener("click", (e) => {
+      e.preventDefault();
+      setPen(key);
+      closePenMenu();
+    });
+    penMenu.append(item);
   }
+
+  function renderPenButton() {
+    penIconEl.innerHTML = PEN_ICONS[pen];
+    penLabelEl.textContent = PENS[pen].label;
+    penMenu.querySelectorAll(".ink-pen-item").forEach((el) => {
+      el.classList.toggle("is-active", el.dataset.pen === pen);
+    });
+  }
+
+  function openPenMenu() {
+    penMenu.hidden = false;
+    penBtn.setAttribute("aria-expanded", "true");
+  }
+  function closePenMenu() {
+    penMenu.hidden = true;
+    penBtn.setAttribute("aria-expanded", "false");
+  }
+  penBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (penMenu.hidden) openPenMenu(); else closePenMenu();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!penMenu.hidden && !penMenu.contains(e.target) && e.target !== penBtn && !penBtn.contains(e.target)) {
+      closePenMenu();
+    }
+  });
+
+  bar.append(penBtn, penMenu);
+  renderPenButton();
 
   const sep = document.createElement("span");
   sep.className = "ink-sep";
@@ -173,12 +266,13 @@ export function createInkOverlay() {
   }
 
   // ---- 工具 ----
-  function setTool(next) {
-    tool = next;
-    for (const [key, btn] of toolButtons) btn.classList.toggle("is-active", key === tool);
+  function setPen(next) {
+    pen = next;
+    renderPenButton();
   }
 
   function pointWidth(stroke, pressure, velocity) {
+    const pcfg = PENS[stroke.pen];
     let p;
     if (stroke.pressureActive) {
       // 真实笔压：按本笔内观测到的压力范围归一化到 0..1
@@ -189,59 +283,88 @@ export function createInkOverlay() {
       const v = clamp(velocity, 0.4, 4.0);
       p = clamp(1 - (v - 0.4) / 3.6, 0.1, 1);
     }
-    // 宽度映射到 0.25x ~ 1.0x，让粗细差异明显可见
-    const w = baseWidth * (0.25 + 0.75 * p) * TOOLS[stroke.tool].widthFactor;
-    return Math.max(0.5, w);
+    const w = baseWidth * (pcfg.minW + (pcfg.maxW - pcfg.minW) * p) * pcfg.widthFactor;
+    return Math.max(0.3, w);
   }
 
   function drawStroke(ctx, stroke) {
     const pts = stroke.points;
     if (!pts.length) return;
-    const alpha = TOOLS[stroke.tool].alpha;
+    const pcfg = PENS[stroke.pen] || PENS.pen;
+    const n = pts.length;
+    const taper = pcfg.taper;
+
+    // 起收笔渐尖系数
+    const effW = (i, w) => {
+      if (n === 1 || taper <= 0) return w;
+      const t = i / (n - 1);
+      let f = 1;
+      if (t < taper) f = t / taper;
+      else if (t > 1 - taper) f = (1 - t) / taper;
+      return Math.max(0.2, w * f);
+    };
+
     ctx.save();
-    if (stroke.tool === "eraser") {
-      ctx.globalCompositeOperation = "destination-out";
-    } else {
-      ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = pcfg.blend;
+    if (pcfg.blend === "source-over") {
+      ctx.globalAlpha = pcfg.alpha;
       ctx.fillStyle = stroke.color;
-      ctx.strokeStyle = stroke.color;
     }
-    if (pts.length === 1) {
+
+    if (n === 1) {
       const p = pts[0];
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.w / 2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, effW(0, p.w) / 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       return;
     }
+
     const left = [];
     const right = [];
-    for (let i = 0; i < pts.length; i++) {
+    for (let i = 0; i < n; i++) {
       const prev = pts[Math.max(0, i - 1)];
-      const next = pts[Math.min(pts.length - 1, i + 1)];
-      let dx = next.x - prev.x;
-      let dy = next.y - prev.y;
+      const next = pts[Math.min(n - 1, i + 1)];
+      const dx = next.x - prev.x;
+      const dy = next.y - prev.y;
       const len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len;
       const ny = dx / len;
-      const hw = pts[i].w / 2;
+      const hw = effW(i, pts[i].w) / 2;
       left.push([pts[i].x + nx * hw, pts[i].y + ny * hw]);
       right.push([pts[i].x - nx * hw, pts[i].y - ny * hw]);
     }
+
+    // 一笔路径：带状多边形 + 两端圆头
     ctx.beginPath();
     ctx.moveTo(left[0][0], left[0][1]);
     for (let i = 1; i < left.length; i++) ctx.lineTo(left[i][0], left[i][1]);
     ctx.lineTo(right[right.length - 1][0], right[right.length - 1][1]);
     for (let i = right.length - 2; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
     ctx.closePath();
-    ctx.fill();
-    // 圆头端点
     const a = pts[0];
-    const b = pts[pts.length - 1];
-    ctx.beginPath();
-    ctx.arc(a.x, a.y, a.w / 2, 0, Math.PI * 2);
-    ctx.arc(b.x, b.y, b.w / 2, 0, Math.PI * 2);
+    const b = pts[n - 1];
+    const ra = effW(0, a.w) / 2;
+    const rb = effW(n - 1, b.w) / 2;
+    ctx.moveTo(a.x + ra, a.y);
+    ctx.arc(a.x, a.y, ra, 0, Math.PI * 2);
+    ctx.moveTo(b.x + rb, b.y);
+    ctx.arc(b.x, b.y, rb, 0, Math.PI * 2);
     ctx.fill();
+
+    // 颗粒质感（仅彩色笔）
+    if (pcfg.texture > 0 && pcfg.blend === "source-over") {
+      ctx.save();
+      ctx.clip();
+      ctx.globalAlpha = pcfg.texture * 0.5;
+      ctx.globalCompositeOperation = "source-over";
+      const pat = ctx.createPattern(NOISE, "repeat");
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -264,7 +387,7 @@ export function createInkOverlay() {
     const p = localPoint(e);
     const pr = e.pressure ?? 0.5;
     current = {
-      tool,
+      pen,
       color,
       baseWidth,
       minP: pr,
@@ -276,7 +399,7 @@ export function createInkOverlay() {
         x: p.x,
         y: p.y,
         pr,
-        w: Math.max(0.5, baseWidth * 0.6 * TOOLS[tool].widthFactor),
+        w: Math.max(0.3, baseWidth * 0.6 * PENS[pen].widthFactor),
       }],
     };
     renderCurrent();
@@ -308,7 +431,7 @@ export function createInkOverlay() {
       const span = Math.max(0.08, range);
       for (const pt of current.points) {
         const pn = clamp((pt.pr - current.minP) / span, 0, 1);
-        pt.w = Math.max(0.5, baseWidth * (0.25 + 0.75 * pn) * TOOLS[current.tool].widthFactor);
+        pt.w = Math.max(0.3, baseWidth * (PENS[current.pen].minW + (PENS[current.pen].maxW - PENS[current.pen].minW) * pn) * PENS[current.pen].widthFactor);
       }
     }
 
@@ -360,7 +483,7 @@ export function createInkOverlay() {
   function persist() {
     try {
       const data = strokes.slice(-MAX_STORED_STROKES).map((s) => ({
-        tool: s.tool,
+        pen: s.pen,
         color: s.color,
         baseWidth: s.baseWidth,
         points: s.points.map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.w * 10) / 10]),
@@ -380,7 +503,7 @@ export function createInkOverlay() {
         strokes = data
           .filter((s) => s && Array.isArray(s.points))
           .map((s) => ({
-            tool: TOOLS[s.tool] ? s.tool : "pen",
+            pen: PENS[s.pen] ? s.pen : "pen",
             color: s.color || COLORS[0],
             baseWidth: s.baseWidth || 3,
             points: s.points.map((p) => ({ x: p[0], y: p[1], w: p[2] })),
