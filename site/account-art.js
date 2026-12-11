@@ -2,92 +2,102 @@
 const tau = Math.PI * 2;
 
 function paint(ctx, w, h, t) {
-  const cx = w * .742;
-  const cy = h * .515;
-  const radius = Math.min(h * .44, w * .18);
   ctx.clearRect(0, 0, w, h);
+  const portrait = h > w;
+  const radius = portrait ? Math.min(.42 * w, .23 * h) : Math.min(.25 * w, .385 * h);
+  const cx = w * (portrait ? .78 : .835);
+  const cy = h * (portrait ? .135 : .39);
+  const strands = Math.min(78, Math.max(44, Math.ceil(w / 14)));
+  const particles = Math.min(360, Math.ceil((w + h) / 6));
+  // Soft pools of light move underneath the frosted surface.
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  glow.addColorStop(0, "#4ef6da38");
+  glow.addColorStop(1, "#4ef6da00");
+  const size = Math.min(w, h) * .39;
+  ctx.save();
+  ctx.translate(w * (.52 + .14 * Math.sin(.46 * t)), h * (.55 + .21 * Math.cos(.37 * t)));
+  ctx.scale(size, size);
+  ctx.fillStyle = glow;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
 
-  // Each streamline is labelled by v. As the current approaches the
-  // rosette it splits and accelerates around the outer petals.
-  function stream(u, v) {
-    const bend = Math.exp(-(((u * w - cx) / (radius * 1.16)) ** 2));
-    const ripple = Math.sin(9 * u - t * .72 + v * 1.8);
-    const base = h * (.855 + .145 * v + .082 * ripple);
-    const side = Math.tanh(v * 3.5);
-    const orbit = cy + radius * (side + .27 * v + .065 * ripple);
-    return base + bend * (orbit - base);
-  }
-
-  const current = ctx.createLinearGradient(0, 0, w, 0);
-  current.addColorStop(0, "#6baaff");
-  current.addColorStop(.54, "#6deadd");
-  current.addColorStop(1, "#c0ffe5");
+  const current = ctx.createLinearGradient(0, h, w, 0);
+  current.addColorStop(0, "#74b9ff");
+  current.addColorStop(.52, "#62eddb");
+  current.addColorStop(1, "#d7ffea");
   ctx.strokeStyle = current;
-  ctx.lineWidth = .7;
-  for (let i = 0; i <= 30; i++) {
-    const v = i / 15 - 1;
-    ctx.globalAlpha = .11 + .32 * Math.abs(v);
-    ctx.beginPath();
-    for (let x = 0; x <= w + 2; x += 2) ctx.lineTo(x, stream(x / w, v));
-    ctx.stroke();
-  }
   ctx.lineCap = "round";
   ctx.fillStyle = "#e2fff5";
-  for (let i = 0; i < 80; i++) {
+
+  // Warp a sheet of streamlines around the wheel, extending the current
+  // diagonally across the taller mobile viewport.
+  function stream(u, v) {
+    const bend = Math.exp(-(((u * w - cx) / (radius * 1.19)) ** 2));
+    const tide = Math.sin(7 * u - t * .45 + v * 2.5);
+    // Carry the upper strands above the form in portrait orientation.
+    const lift = portrait ? .32 * (1 - Math.tanh(6 * (v + .43))) : 0;
+    const base = portrait ? 1.04 - .65 * u - lift * (1 - .84 * u) : .54 + .21 * u;
+    const wave = h * (base + .235 * v + .132 * tide);
+    const orbit = cy + radius * (.94 * Math.tanh(v * 4) + .42 * v + .08 * tide);
+    return wave + bend * (orbit - wave);
+  }
+
+  ctx.lineWidth = .88;
+  for (let i = 0; i <= strands; i++) {
+    const v = 2 * i / strands - 1;
+    ctx.globalAlpha = .15 + .35 * Math.abs(v);
+    ctx.beginPath();
+    for (let x = 0; x <= w + 3; x += 3) ctx.lineTo(x, stream(x / w, v));
+    ctx.stroke();
+  }
+  for (let i = 0; i < particles; i++) {
     const v = (i * .618034 % 1) * 2 - 1;
-    const speed = .086 + .04 * Math.cos(4 * v);
+    const speed = .052 + .025 * Math.cos(4 * v);
     const u = (i * .414214 + t * speed) % 1;
-    const light = .55 + .38 * Math.sin(12 * u + 7 * v - t);
+    const light = .56 + .4 * Math.sin(12 * u + 7 * v - t);
     ctx.globalAlpha = light;
-    ctx.lineWidth = .55 + light;
+    ctx.lineWidth = .6 + light;
     ctx.beginPath();
     for (let k = 4; k >= 0; k--) {
-      const a = u - k * speed * .055;
+      const a = u - k * speed * .048;
       ctx.lineTo(a * w, stream(a, v));
     }
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(u * w, stream(u, v), .55 + light, 0, tau);
+    ctx.arc(u * w, stream(u, v), .7 + light * 1.25, 0, tau);
     ctx.fill();
   }
+  rosette(ctx, cx, cy, radius, t, .78);
+  rosette(ctx, w * .04, h * (portrait ? .97 : .93), radius * .88, -t, .38);
+}
 
-  // Keep the moving stream quiet behind the title on narrow screens.
-  ctx.save();
-  ctx.scale(w, h);
-  const shade = ctx.createRadialGradient(.23, .35, .24, .23, .35, .38);
-  shade.addColorStop(0, "white");
-  shade.addColorStop(1, "transparent");
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, 1, 1);
-  ctx.restore();
-
+function rosette(ctx, cx, cy, radius, t, opacity) {
   // Opposing harmonics produce closed, interlaced loops without a seam.
   const threads = ctx.createLinearGradient(-radius, radius, radius, -radius);
   threads.addColorStop(0, "#8dc9ff");
   threads.addColorStop(.55, "#90fff0");
   threads.addColorStop(1, "#ffffdb");
   ctx.strokeStyle = threads;
-  ctx.globalAlpha = .72;
-  ctx.lineWidth = .72;
+  ctx.globalAlpha = opacity;
+  ctx.lineWidth = .9;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(.18 * t);
-  for (let i = 0; i < 22; i++) {
-    const offset = i * tau / 22;
+  ctx.rotate(.064 * t);
+  const steps = radius < 200 ? 360 : 640;
+  for (let i = 0; i < 32; i++) {
+    const offset = i * tau / 32;
     ctx.beginPath();
-    for (let step = 0; step <= 360; step++) {
-      const a = step * tau / 360;
+    for (let step = 0; step <= steps; step++) {
+      const a = step * tau / steps;
       const r = radius * (.66 + .22 * Math.cos(10 * a + offset)
-        + .12 * Math.sin(5 * a - offset - t * .58));
+        + .12 * Math.sin(5 * a - offset - t * .36));
       ctx.lineTo(r * Math.cos(a), r * Math.sin(a));
     }
     ctx.closePath();
     ctx.stroke();
   }
-  ctx.rotate(-.32 * t);
-  ctx.globalAlpha = .55;
+  ctx.rotate(-.15 * t);
+  ctx.globalAlpha = opacity * .82;
   for (let i = 0; i < 9; i++) {
     ctx.beginPath();
     for (let step = 0; step <= 180; step++) {
@@ -120,7 +130,8 @@ function mount(canvas, ctx) {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     if (!width || !height || document.hidden) return;
-    const scale = Math.min(devicePixelRatio, 2);
+    // Keep the full-screen backing store bounded on high-density displays.
+    const scale = Math.min(devicePixelRatio, 2, Math.sqrt(3000000 / (width * height)));
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);

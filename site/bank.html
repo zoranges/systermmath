@@ -8,8 +8,8 @@
   <title>数海漫游 · 考研数学一历年真题库</title>
   <link rel="stylesheet" href="./assets/katex/katex.min.css">
   <link rel="stylesheet" href="./styles.css?v=crest">
-  <link rel="stylesheet" href="./account.css?v=rosette">
-  <script type="module" src="./account-art.js"></script>
+  <link rel="stylesheet" href="./account.css?v=glass">
+  <script type="module" src="./account-art.js?v=glass"></script>
   <script type="module" src="./tides.js?v=crest"></script>
   <script type="module" src="./app.js?v=clean"></script>
   <script type="module" src="./ink.js"></script>
@@ -43,23 +43,25 @@
     </div>
   </header>
   <dialog id="account-panel" aria-labelledby="account-title">
-    <div class="account-banner">
-      <canvas id="account-art" aria-hidden="true"></canvas>
-      <button class="account-close" type="button" aria-label="关闭">×</button>
-      <h2 id="account-title">登录数海漫游</h2>
+    <canvas id="account-art" aria-hidden="true"></canvas>
+    <div class="account-scroll">
+      <div class="account-card">
+        <button class="account-close" type="button" aria-label="关闭">×</button>
+        <h2 id="account-title">登录数海漫游</h2>
+        <form method="post">
+          <p id="account-name" hidden></p>
+          <fieldset>
+            <label>用户名<input name="username" required maxlength="24" autocomplete="username" placeholder="输入用户名" aria-describedby="name-hint"><span id="name-hint" hidden>2–24 个字符，可用汉字、字母、数字或下划线</span></label>
+            <label>密码<input name="password" required type="password" autocomplete="current-password" placeholder="10–128 个字符"></label>
+            <label hidden>确认密码<input name="confirmation" required disabled type="password" autocomplete="new-password" placeholder="再次输入密码"></label>
+          </fieldset>
+          <p class="account-note">答题记录与草稿按账号保存在当前浏览器，<span>访客记录单独保留。</span></p>
+          <p id="account-error" role="alert"></p>
+          <button type="submit">登录</button>
+          <button type="button" id="account-toggle">还没有账号？注册</button>
+        </form>
+      </div>
     </div>
-    <form method="post">
-      <p id="account-name" hidden></p>
-      <fieldset>
-        <label>用户名<input name="username" required maxlength="24" autocomplete="username" placeholder="输入用户名" aria-describedby="name-hint"><span id="name-hint" hidden>2–24 个字符，可用汉字、字母、数字或下划线</span></label>
-        <label>密码<input name="password" required type="password" autocomplete="current-password" placeholder="10–128 个字符"></label>
-        <label hidden>确认密码<input name="confirmation" required disabled type="password" autocomplete="new-password" placeholder="再次输入密码"></label>
-      </fieldset>
-      <p class="account-note">答题记录与草稿按账号保存在当前浏览器，<span>访客记录单独保留。</span></p>
-      <p id="account-error" role="alert"></p>
-      <button type="submit">登录</button>
-      <button type="button" id="account-toggle">还没有账号？注册</button>
-    </form>
   </dialog>
 
   <main class="workspace" id="browse" tabindex="-1">
