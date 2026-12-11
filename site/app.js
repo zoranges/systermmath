@@ -1,11 +1,11 @@
 "use strict";
 
 import { buildPaperArchive, buildTopicMatrix } from "./library.js";
+import { ATTEMPTS_KEY, completeQuestion, fishCount, isCompleted, onProgressChange, readAttempts } from "./progress.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
 const AUTO_SUBMIT_SECONDS = 3;
-const ATTEMPTS_KEY = "math-i-practice-v1";
 const BASE_TITLE = document.title;
 const kinds = {
   choice: "选择题",
@@ -104,27 +104,47 @@ function normalize(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/[‐‑–—−]/gu, "-").trim();
 }
 
-function readAttempts() {
-  try {
-    const value = JSON.parse(localStorage.getItem(ATTEMPTS_KEY));
-    return new Map(Object.entries(value ?? {}).filter(([id, attempt]) => (
-      /^\d{4}-\d+$/u.test(id) && CHOICE_LETTERS.includes(attempt?.option) && typeof attempt.correct === "boolean"
-    )));
-  } catch {
-    return new Map();
-  }
-}
-
 function saveAttempt(id, attempt) {
+  const earned = attempt ? completeQuestion(id) : false;
   if (attempt) attempts.set(id, attempt);
   else attempts.delete(id);
   try {
-    localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(Object.fromEntries(attempts)));
+    const latest = readAttempts();
+    if (attempt) latest.set(id, attempt);
+    else latest.delete(id);
+    localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(Object.fromEntries(latest)));
   } catch {
     // The current page can still grade answers when persistent storage is unavailable.
   }
   updatePracticeProgress();
+  return earned;
 }
+
+function updateCompletionButton(button) {
+  const done = isCompleted(button.dataset.completeQuestion);
+  button.disabled = done;
+  button.textContent = done ? "已完成" : "标记为已做";
+}
+
+function completionButton(id) {
+  const button = element("button", "completion-control");
+  button.type = "button";
+  button.dataset.completeQuestion = id;
+  updateCompletionButton(button);
+  button.addEventListener("click", () => {
+    if (completeQuestion(id)) ui.copyStatus.textContent = "已记录，这道题为鱼群增加了一条鱼。";
+  });
+  return button;
+}
+
+function updateOceanProgress(count) {
+  const value = byId("fish-count");
+  value.textContent = String(count);
+  value.closest("a").setAttribute("aria-label", `返回数海漫游，查看 ${count} 条鱼`);
+  for (const button of document.querySelectorAll("[data-complete-question]")) updateCompletionButton(button);
+}
+updateOceanProgress(fishCount());
+onProgressChange(updateOceanProgress);
 
 function makeUrl(filters, questionId) {
   const url = new URL(location.pathname, location.origin);
@@ -362,7 +382,7 @@ function updateMode() {
   document.body.classList.toggle("matrix-mode", matrix);
   document.body.classList.toggle("practice-mode", practice);
   document.body.classList.toggle("paper-mode", paper);
-  document.title = paper ? `${state.year || years[0]} 年数学一原卷 · 数海无涯` : BASE_TITLE;
+  document.title = paper ? `${state.year || years[0]} 年数学一原卷 · 数海漫游` : BASE_TITLE;
   ui.overview.hidden = !matrix;
   ui.paperReader.hidden = !paper;
   ui.questionBrowser.hidden = matrix || paper;
@@ -669,6 +689,7 @@ function paperSheet(year, sections) {
       item.append(body);
       if (question.options?.length) item.append(paperOptions(question.options));
       if (question.score) item.append(element("p", "paper-question-note", "（本题满分 " + question.score + " 分）"));
+      if (question.kind !== "choice") item.append(completionButton(question.id));
       list.append(item);
     }
     block.append(list);
@@ -844,6 +865,7 @@ function questionDetail(question, content, practice) {
     detail.append(body);
   }
   const actions = element("div", "question-links");
+  if (!practice && question.kind !== "choice") actions.append(completionButton(question.id));
   if (question.label) actions.append(element("span", "", "原卷题号 " + question.label));
   if (Number.isInteger(question.page) && question.page > 0) {
     const source = element("a", "", "合订本第 " + question.page + " 页");
@@ -1015,8 +1037,9 @@ function questionQuiz(question, choice) {
   function submitAnswer(option) {
     if (!CHOICE_LETTERS.includes(option) || attempts.has(question.id)) return;
     stopCountdown();
-    saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
+    const earned = saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
     applyAttempt();
+    if (earned) result.append(" 鱼群增加了 1 条鱼。");
     result.focus({ preventScroll: true });
   }
 
@@ -1163,50 +1186,12 @@ async function load() {
     ui.paperYears.replaceChildren(buildPaperArchive(library));
     readUrl();
     connectControls();
-    dismissSplash();
   } catch (error) {
     console.error("Could not load the question bank", error);
     setStatus("题库加载失败，请重试。", "重新加载", load);
-    dismissSplash();
   }
 }
 
-const splashStartedAt = performance.now();
-const splashReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const splashMinimum = splashReduced ? 400 : 2600;
-
-function startSplashTyping() {
-  const target = byId("splash-typed-text");
-  if (!target) return;
-  const message = "潜入题海，向深处求索";
-  if (splashReduced) {
-    target.textContent = message;
-    return;
-  }
-  let index = 0;
-  const timer = setInterval(() => {
-    if (!target.isConnected) {
-      clearInterval(timer);
-      return;
-    }
-    index += 1;
-    target.textContent = message.slice(0, index);
-    if (index >= message.length) clearInterval(timer);
-  }, 48);
-}
-
-function dismissSplash() {
-  const splash = byId("splash");
-  if (!splash || splash.dataset.dismissing) return;
-  splash.dataset.dismissing = "true";
-  const wait = Math.max(0, splashMinimum - (performance.now() - splashStartedAt));
-  setTimeout(() => {
-    splash.classList.add("is-leaving");
-    setTimeout(() => splash.remove(), 620);
-  }, wait);
-}
-
-setTimeout(startSplashTyping, splashReduced ? 0 : 640);
 load();
 
 let mathFitTimer;

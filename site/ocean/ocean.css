@@ -1,0 +1,164 @@
+:root {
+  color-scheme: dark;
+  background: #030e18;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+#expedition {
+  --edge: clamp(12px, 2.6vmin, 28px);
+  --hit: 44px;
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 64% 24%, #175564, #061c29 38%, #030c16 80%);
+}
+#ocean, .vignette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#ocean { touch-action: none; cursor: grab; }
+#ocean:active { cursor: grabbing; }
+.vignette {
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, #020a1538);
+}
+.project-title {
+  position: absolute;
+  top: 44%;
+  left: max(8vw, env(safe-area-inset-left));
+  margin: 0;
+  transform: translateY(-50%);
+  font: 500 clamp(44px, 6.3vw, 96px)/1.3 "Songti SC", "STSong", "SimSun", serif;
+  letter-spacing: .12em;
+}
+.project-title a {
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  padding: .14em .08em;
+  text-decoration: none;
+  color: #e3f3f8;
+  text-shadow: 0 3px 26px #00121f;
+}
+.project-title a:focus-visible { outline: 2px solid #a4eff0; outline-offset: 5px; }
+.project-title svg {
+  width: .6em;
+  height: .6em;
+  min-width: 36px;
+  min-height: 36px;
+  padding: .12em;
+  border: 1px solid #b6e4e599;
+  border-radius: 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: #05151e66;
+}
+.project-title a:hover svg, .project-title a:focus-visible svg { background: #36616cd9; }
+@media (max-aspect-ratio: 4/5) {
+  .project-title { top: 16%; left: max(6vw, env(safe-area-inset-left)); font-size: clamp(36px, 10vw, 58px); }
+}
+.dock {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid #a9dce02e;
+  border-radius: 999px;
+  background: #05151ed9;
+  pointer-events: auto;
+}
+.tools {
+  position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
+  right: max(var(--edge), env(safe-area-inset-right));
+}
+.controls {
+  position: absolute;
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+button {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #a9c7cf;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button svg, .notice {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  button:hover { color: #edffff; background: #90d4dd1c; }
+}
+button[aria-pressed="true"] { color: #c8faf8; background: #66c9da28; }
+button:focus-visible { outline: 2px solid #b9faff; outline-offset: 1px; }
+button:disabled { opacity: .32; cursor: default; }
+.when-on, [aria-pressed="true"] .when-off { display: none; }
+[aria-pressed="true"] .when-on { display: inline; }
+.stops { position: relative; display: flex; }
+.depth-track {
+  position: absolute;
+  right: calc(var(--hit) / 2);
+  bottom: 2px;
+  left: calc(var(--hit) / 2);
+  height: 1px;
+  background: #9cd8de40;
+  pointer-events: none;
+}
+#depth-marker {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #a4eff0;
+}
+#dive { color: #c6e5eb; }
+#dive[data-ascent="true"] svg { transform: rotate(180deg); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+}
+.notice {
+  display: none;
+  position: absolute;
+  top: max(var(--edge), env(safe-area-inset-top));
+  left: max(var(--edge), env(safe-area-inset-left));
+  color: #eed6a2;
+}
+#status:not(:empty) + .notice { display: block; }

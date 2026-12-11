@@ -1,151 +1,61 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="数海无涯：按 2026 年考试大纲浏览 2000—2022 年考研数学一真题，练习历年选择题。">
-  <meta name="theme-color" content="#ffffff">
-  <title>数海无涯 · 考研数学一历年真题库</title>
-  <link rel="stylesheet" href="./assets/katex/katex.min.css">
-  <link rel="stylesheet" href="./styles.css">
-  <noscript><style>#splash { display: none; }</style></noscript>
-  <script type="module" src="./app.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030e18">
+<title>数海漫游</title>
+
+<link rel="stylesheet" href="./ocean/ocean.css">
+<script type="module" src="./splash3d.js"></script>
 </head>
 <body>
-  <div class="splash" id="splash" aria-hidden="true">
-    <canvas class="splash-canvas" id="splash-canvas"></canvas>
-    <div class="splash-inner">
-      <p class="splash-eyebrow">MATH · 2000 — 2022</p>
-      <p class="splash-title">数海无涯</p>
-      <p class="splash-typed"><span id="splash-typed-text"></span><span class="splash-caret"></span></p>
-      <span class="splash-track"><span class="splash-bar"></span></span>
-    </div>
-    <p class="splash-foot">519 道真题 · 22 个考点 · 2026 大纲</p>
+<main id="expedition">
+  <canvas id="ocean" aria-label="可交互的三维深海场景，三个水层分别可观察鲭鱼、灯笼鱼和长尾鳕" aria-description="拖动观察，滚轮调整距离。按 1、2、3 切换水层，L 开关探照灯，R 重置视角。"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <h1 class="project-title"><a href="./bank.html?mode=practice" aria-label="数海漫游，进入题库开始练习">
+    <span>数海漫游</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+  </a></h1>
+  <div class="dock tools" role="group" aria-label="声音和显示">
+    <button type="button" id="sound" aria-label="环境音" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="when-off" d="m16 10 5 5m0-5-5 5"/><path class="when-on" d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg>
+    </button>
+    <button type="button" id="fullscreen" aria-label="全屏" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="when-off" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><path class="when-on" d="M9 4v5H4m11-5v5h5m0 6h-5v5m-6 0v-5H4"/></svg>
+    </button>
   </div>
-
-  <a class="skip-link" href="#browse">跳到主要内容</a>
-
-  <header class="masthead">
-    <div class="masthead-inner">
-      <a class="wordmark" href="./" aria-label="数海无涯首页">
-        <span class="book-mark" aria-hidden="true"></span>
-        <span>数海无涯</span>
-      </a>
-      <nav class="mode-nav" aria-label="题库功能">
-        <a class="mode-link" id="matrix-mode" href="./" data-mode="matrix" aria-current="page">
-          <span class="mode-icon matrix-icon" aria-hidden="true"></span>
-          考点矩阵
-        </a>
-        <a class="mode-link" id="browse-mode" href="?mode=browse" data-mode="browse">
-          <span class="mode-icon browse-icon" aria-hidden="true"></span>
-          历年真题
-        </a>
-        <a class="mode-link" id="practice-mode" href="?mode=practice" data-mode="practice">
-          <span class="mode-icon practice-icon" aria-hidden="true"></span>
-          选择题练习
-        </a>
-      </nav>
+  <footer class="controls">
+    <nav class="dock stations" aria-label="选择水层">
+      <div class="stops">
+        <button type="button" data-level="0" aria-label="暮光带，240 米" aria-keyshortcuts="1" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13a4 4 0 0 1 8 0m-4-9v2M4.8 7.8l1.5 1.5m12.9-1.5-1.5 1.5M3 14q2.2-1.6 4.5 0t4.5 0 4.5 0 4.5 0M3 18q2.2-1.6 4.5 0t4.5 0 4.5 0 4.5 0"/></svg>
+        </button>
+        <button type="button" data-level="1" aria-label="午夜带，1,280 米" aria-keyshortcuts="2" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 3.4a6.4 6.4 0 1 0 5.8 9.1 5.7 5.7 0 0 1-5.8-9.1ZM3 19q2.2-1.6 4.5 0t4.5 0 4.5 0 4.5 0"/></svg>
+        </button>
+        <button type="button" data-level="2" aria-label="深渊带，4,060 米" aria-keyshortcuts="3" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h3l3 4 3 4 3-2 3-5h3M3 6q2.2-1.6 4.5 0t4.5 0 4.5 0 4.5 0"/></svg>
+        </button>
+        <div class="depth-track" id="depth" role="meter" aria-label="水深（米）" aria-valuemin="240" aria-valuemax="4060" aria-valuenow="240">
+          <i id="depth-marker" aria-hidden="true"></i>
+        </div>
+      </div>
+      <button type="button" id="dive" aria-label="下潜至午夜带">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v14m-6-6 6 6 6-6"/></svg>
+      </button>
+    </nav>
+    <div class="dock" role="group" aria-label="观察工具">
+      <button type="button" id="lamp" aria-label="探照灯" aria-keyshortcuts="L" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(45 12 12)"><path d="M7.5 7.5h9v3l-2.5 3V20a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-6.5l-2.5-3zM8 10h8"/><path class="when-on" d="M12 2v2.5M6.5 3.3l1.3 2m9.7-2-1.3 2"/></g></svg>
+      </button>
+      <button type="button" id="reset" aria-label="重置视角" aria-keyshortcuts="R">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6"/><path d="M4.5 10a8 8 0 1 1 .7 6.4"/></svg>
+      </button>
     </div>
-  </header>
-
-  <main class="workspace" id="browse" tabindex="-1">
-    <section class="introduction" aria-labelledby="page-title" hidden>
-      <h1 id="page-title">考研数学一历年真题</h1>
-      <p class="edition-line">
-        <span id="edition-data" hidden><span id="year-range"></span> 年真题<span id="bank-total" hidden></span></span>
-        <span><span id="edition-year">2026</span> 年考试大纲</span>
-      </p>
-    </section>
-
-    <aside class="syllabus" id="syllabus" aria-labelledby="syllabus-title" hidden>
-      <div class="syllabus-inner">
-        <div class="syllabus-header">
-          <h2 id="syllabus-title">大纲分类</h2>
-          <button class="syllabus-toggle" id="syllabus-toggle" type="button" aria-controls="scope-nav" aria-expanded="false">
-            选择分类 <span class="chevron" aria-hidden="true"></span>
-          </button>
-        </div>
-        <nav id="scope-nav" aria-label="考试大纲分类"></nav>
-      </div>
-    </aside>
-
-    <section id="topic-overview" class="topic-overview" aria-labelledby="topic-overview-title" hidden>
-      <div class="matrix-heading">
-        <div>
-          <h2 id="topic-overview-title" tabindex="-1">历年考点分布</h2>
-          <p id="matrix-description">每格显示该年份的考点题量。选择数字可查看对应真题。</p>
-        </div>
-        <div class="matrix-legend" role="img" aria-label="颜色由浅到深表示题量由少到多">
-          <span aria-hidden="true">少</span>
-          <span class="matrix-key" data-density="1" aria-hidden="true"></span>
-          <span class="matrix-key" data-density="2" aria-hidden="true"></span>
-          <span class="matrix-key" data-density="3" aria-hidden="true"></span>
-          <span class="matrix-key" data-density="4" aria-hidden="true"></span>
-          <span aria-hidden="true">多</span>
-        </div>
-      </div>
-      <div id="topic-matrix" class="matrix-scroll" tabindex="0" role="region" aria-label="历年考点题量矩阵" aria-describedby="matrix-description"></div>
-    </section>
-
-    <section class="browser" id="question-browser" aria-labelledby="results-title">
-      <div class="results-heading">
-        <h2 id="results-title" tabindex="-1">全部真题</h2>
-        <div class="results-meta">
-          <p id="practice-progress" class="practice-progress" role="status" hidden></p>
-          <p id="result-count" class="result-count" role="status"></p>
-        </div>
-      </div>
-
-      <details class="syllabus-note" id="syllabus-note" hidden>
-        <summary>大纲考试要点 <span class="chevron" aria-hidden="true"></span></summary>
-        <p id="syllabus-summary"></p>
-        <p id="syllabus-pages" class="syllabus-pages"></p>
-      </details>
-
-      <form class="filters" id="filters" role="search" aria-label="筛选真题" hidden>
-        <label class="field search-field">
-          <span>搜索</span>
-          <span class="search-input">
-            <span class="search-mark" aria-hidden="true"></span>
-            <input id="search" type="search" name="q" placeholder="题干、考点或题号" autocomplete="off">
-          </span>
-        </label>
-        <label class="field">
-          <span>年份</span>
-          <select id="year" name="year">
-            <option value="">所有年份</option>
-          </select>
-        </label>
-        <label class="field kind-field">
-          <span>题型</span>
-          <select id="kind" name="kind">
-            <option value="">所有题型</option>
-            <option value="choice">选择题</option>
-            <option value="fill">填空题</option>
-            <option value="written">解答题</option>
-          </select>
-        </label>
-        <button type="button" id="clear-filters" class="text-button clear-filters" hidden>清除筛选</button>
-      </form>
-
-      <div id="main-status" class="main-status" role="status" hidden></div>
-      <section id="paper-archive" class="paper-archive" aria-labelledby="paper-archive-title" hidden>
-        <h3 id="paper-archive-title">按年份查阅</h3>
-        <ul id="paper-years" class="paper-years"></ul>
-        <p class="archive-hint">选择年份查看该年题目，或点击「原卷」查看试卷排版。</p>
-      </section>
-      <div class="practice-layout" id="practice-layout" hidden>
-        <section id="practice-reader" class="practice-reader" hidden></section>
-        <aside class="practice-rail" id="practice-rail" aria-label="作答热力图"></aside>
-      </div>
-      <ul class="question-list" id="question-list" aria-label="真题列表" hidden></ul>
-      <nav id="pagination" class="pagination" aria-label="真题列表分页" hidden></nav>
-      <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
-      <noscript><p class="main-status">请在浏览器中启用 JavaScript 来浏览真题。</p></noscript>
-    </section>
-
-    <section class="paper-reader" id="paper-reader" aria-labelledby="paper-reader-title" hidden></section>
-  </main>
-  <script type="module" src="./splash3d.js"></script>
+  </footer>
+  <p class="sr-only" id="status" role="status"></p>
+  <svg class="notice" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 17H2zM12 9v4m0 3v.4"/></svg>
+</main>
 </body>
 </html>
