@@ -15,19 +15,23 @@ body { margin: 0; }
   inset: 50% 0 0;
   overflow: hidden;
 }
-/* Crop the dry upper beach without stretching the photo or shifting the waterline. */
+/* The water, pointer and fish share a coordinate system the height of the viewport. */
 .shore-world {
   position: absolute;
   inset: auto 0 0;
   height: 200%;
   background: linear-gradient(#ebcba4 0%, #e7c69e 64%, #d8c598 70%, #73aaa0 88%, #549b9b 100%);
 }
-.shore-view, #ocean { position: absolute; inset: 0; width: 100%; height: 100%; }
-.shore-view { overflow: hidden; pointer-events: none; }
+#ocean { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shore-view {
+  position: absolute; inset: auto 0 0; height: 50%;
+  overflow: hidden; pointer-events: none;
+}
+/* Cover the visible panel at the photo's native aspect, anchoring the wet-sand edge. */
 .shore-view img {
-  position: absolute; left: 50%; top: 0; height: 100%;
-  width: max(100%, 177.68vh); width: max(100%, 177.68dvh);
-  transform: translateX(-50%); user-select: none;
+  position: absolute; left: 50%; top: 34%; height: auto;
+  width: max(100%, 140.58vh); width: max(100%, 140.58dvh);
+  transform: translate(-50%, -34%); user-select: none;
 }
 #tide { position: absolute; bottom: 0; width: 100%; height: 40%; pointer-events: none; }
 #ocean { touch-action: manipulation; }
