@@ -1,13 +1,13 @@
-// Small reef-flat fish seen from above. Cache a cycle of tail strokes for each
+// Small schooling fish seen from above. Cache a cycle of tail strokes for each
 // coat so a full question bank can swim without rebuilding paths every frame.
 const TAU = 2 * Math.PI;
 const FRAMES = 16;
 const CELL_W = 96;
 const CELL_H = 48;
 const COATS = [
-  { back: '#294540', flank: '#839d8e', silver: '#d9dfbd', fin: '#617968', width: 1.0 },
-  { back: '#344c53', flank: '#90aeb0', silver: '#e1ece0', fin: '#6a8582', width: 0.86 },
-  { back: '#554833', flank: '#a09973', silver: '#ddd3ac', fin: '#7d7152', width: 1.13 },
+  { back: '#365a60', flank: '#96b6b8', silver: '#e6f1e6', fin: '#799b9b', width: 1.0 },
+  { back: '#34515d', flank: '#a1bec5', silver: '#f2f0dd', fin: '#85a6ae', width: 0.86 },
+  { back: '#426364', flank: '#9fc0b8', silver: '#e1eee1', fin: '#82a5a0', width: 1.13 },
 ];
 
 function paintFish(ctx, coat, phase) {
@@ -106,7 +106,7 @@ function random(id) {
   return ((hash ^ (hash >>> 15)) >>> 0) / 4294967296;
 }
 
-export function createShoreFish(canvas) {
+export function createSchool(canvas) {
   const ctx = canvas.getContext('2d', {alpha: true});
   if (!ctx) return {render() {}, resize() {}, dispose() {}};
   const sprites = atlasPair();
@@ -121,17 +121,18 @@ export function createShoreFish(canvas) {
     const w = Math.round(width * scale), h = Math.round(height * scale);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
-    lengthScale = Math.max(0.86, Math.min(1.28, width / 1040));
+    lengthScale = Math.max(.85, Math.min(1.42, Math.sqrt(width / 920)));
   }
 
   function addMember(index) {
     const groupId = Math.floor(index / 4);
     if (!groups[groupId]) {
       groups[groupId] = {
-        phase: groupId * 3.83 - 0.52,
-        pace: 0.143 + 0.034 * random(groupId + 32),
-        radius: 0.29 + 0.08 * random(groupId + 66),
-        lane: [0.836, 0.903, 0.872][groupId % 3] + (random(groupId + 56) - 0.5) * 0.017,
+        phase: groupId * 2.21 - .73,
+        pace: .092 + .024 * random(groupId + 32),
+        radius: .25 + .11 * random(groupId + 66),
+        lane: [.23, .71, .53][groupId % 3] + (random(groupId + 56) - .5) * .07,
+        depth: .2 + .78 * random(groupId + 71),
         coat: groupId % COATS.length,
       };
     }
@@ -139,22 +140,21 @@ export function createShoreFish(canvas) {
     const slot = index % 4;
     fish.push({
       group,
-      spacing: (slot - 1.5) * 0.13 + 0.04 * random(index + 5),
-      offsetX: (random(index + 41) - 0.5) * 0.038,
-      offsetY: [-0.011, 0.016, -0.019, 0.006][slot] + (random(index + 7) - 0.5) * 0.009,
-      length: (25 + 7 * random(index + 11)) * (1 + (group.lane - 0.86) * 1.8),
+      spacing: (slot - 1.5) * .20 + .055 * random(index + 5),
+      offsetX: (random(index + 41) - 0.5) * .055,
+      offsetY: [-.022,.028,-.04,.009][slot] + (random(index + 7) - .5) * .019,
+      length: (33 + 8 * random(index + 11)) * (1 - .19 * group.depth),
       phase: random(index + 24) * TAU,
       beat: TAU * (1.7 + random(index + 19) * 0.8),
-      opacity: 0.89 + 0.10 * random(index + 9),
+      opacity: .90 - .13 * group.depth + .06 * random(index + 9),
     });
   }
 
-  function render(timeSeconds, count, pointerX = 0, pointerY = 0) {
+  function render(timeSeconds, count, driftX = 0, driftY = 0) {
     const total = Math.max(0, Math.floor(count));
     while (fish.length < total) addMember(fish.length);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // Fish never enter the upper beach. Include enough padding for the shadows.
-    ctx.clearRect(0, Math.floor(canvas.height * 0.69), canvas.width, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     const clock = timeSeconds * Math.min(2, Math.max(.62, Math.sqrt(1040 / width)));
     for (let i = 0; i < total; i++) {
       const f = fish[i], g = f.group;
@@ -165,11 +165,12 @@ export function createShoreFish(canvas) {
       const rate = g.pace + .035 * .83 * Math.cos(surge);
       const bend = 2 * angle + g.phase;
       const drift = f.phase + clock * .51;
-      const x = width * (.5 + g.radius * Math.sin(angle) + f.offsetX) + 2 * Math.sin(drift) + pointerX * .8;
-      const y = height * (g.lane + .032 * Math.cos(angle) + .011 * Math.sin(bend) + f.offsetY)
-        + 2 * Math.cos(drift) + pointerY * .5;
+      const parallax = .59 - .24 * g.depth;
+      const x = width * (.5 + g.radius * Math.sin(angle) + f.offsetX) + 2 * Math.sin(drift) + driftX * parallax;
+      const y = height * (g.lane + .112 * Math.cos(angle) + .03 * Math.sin(bend) + f.offsetY)
+        + 2 * Math.cos(drift) + driftY * parallax;
       const dx = width * g.radius * Math.cos(angle) * rate + 1.02 * Math.cos(drift);
-      const dy = height * (-.032 * Math.sin(angle) + .022 * Math.cos(bend)) * rate - 1.02 * Math.sin(drift);
+      const dy = height * (-.112 * Math.sin(angle) + .06 * Math.cos(bend)) * rate - 1.02 * Math.sin(drift);
       const speed = Math.hypot(dx, dy) || 1;
       const c = scale * dx / speed, s = scale * dy / speed;
       const frame = Math.floor((timeSeconds * f.beat + f.phase) * FRAMES / TAU) % FRAMES;
@@ -177,7 +178,7 @@ export function createShoreFish(canvas) {
       const w = length * 1.24, h = w * CELL_H / CELL_W;
       const sx = frame * CELL_W, sy = g.coat * CELL_H;
       ctx.setTransform(c, s, -s, c, (x + length * 0.12) * scale, (y + length * 0.17) * scale);
-      ctx.globalAlpha = 0.19;
+      ctx.globalAlpha = .12 + .09 * g.depth;
       ctx.drawImage(sprites.shadows, sx, sy, CELL_W, CELL_H, -w / 2, -h / 2, w, h);
       ctx.setTransform(c, s, -s, c, x * scale, y * scale);
       ctx.globalAlpha = f.opacity;

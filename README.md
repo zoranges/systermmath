@@ -6,7 +6,7 @@ The bank contains **519 questions** across **22 syllabus topics**. All **179 mul
 
 Open **大纲排印版** in the question bank to read the [newly typeset 2026 syllabus](site/syllabus.html) or [download its PDF](site/assets/exam-syllabus-typeset.pdf). Each topic’s **大纲考试要点** opens its first relevant page. The edition follows the dimensions, line positions and pagination of the [source scan](site/assets/exam-syllabus.pdf). The 158 supplied pages skip printed folios 128–129, 148–149 and 152–153 in the appendix.
 
-The home page centers the project title on a white upper half. A strip of sunlit sand begins at the midpoint and gives way to a shallow snorkeling cove across the bottom third, where ten small fish swim. Tap the water to make a ripple or select the title and arrow to enter the bank. Submitting a multiple-choice answer or marking a fill-in or written question complete adds one fish per distinct question. The bank’s name links back to the beach. Progress is saved in the same browser and includes previously submitted answers.
+Ten small fish swim beneath the full-screen water on the home page. Drag the water with a mouse or finger, then release it to see the surface rock and settle. A tap drops a bead that sends ripples across the water. Select **数海漫游** to start practicing. Completing a distinct question adds one fish, and the bank’s name returns to the ocean. Progress is saved in the same browser.
 
 ## Run the website
 

@@ -1,4 +1,4 @@
-:root { color-scheme: light; background: #fff; }
+:root { color-scheme: dark; background: #063e45; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 #expedition {
@@ -8,36 +8,20 @@ body { margin: 0; }
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  background: #fff;
+  background: radial-gradient(ellipse at 90% 8%, #16777a, #063e45 50%, #032c34);
 }
-.shore-stage {
+.water-stage, .water-surface, #tide, #ocean {
   position: absolute;
-  inset: 50% 0 0;
-  overflow: hidden;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
-/* The water, pointer and fish share a coordinate system the height of the viewport. */
-.shore-world {
-  position: absolute;
-  inset: auto 0 0;
-  height: 200%;
-  background: linear-gradient(#ebcba4 0%, #e7c69e 64%, #d8c598 70%, #73aaa0 88%, #549b9b 100%);
-}
-#ocean { position: absolute; inset: 0; width: 100%; height: 100%; }
-.shore-view {
-  position: absolute; inset: auto 0 0; height: 50%;
-  overflow: hidden; pointer-events: none;
-}
-/* Cover the visible panel at the photo's native aspect, anchoring the wet-sand edge. */
-.shore-view img {
-  position: absolute; left: 50%; top: 34%; height: auto;
-  width: max(100%, 140.58vh); width: max(100%, 140.58dvh);
-  transform: translate(-50%, -34%); user-select: none;
-}
-#tide { position: absolute; bottom: 0; width: 100%; height: 40%; pointer-events: none; }
-#ocean { touch-action: manipulation; }
+.water-surface { object-fit: cover; pointer-events: none; user-select: none; }
+#tide { pointer-events: none; }
+#ocean { touch-action: pinch-zoom; }
 .project-title {
   position: absolute;
-  top: 25%;
+  top: 48%;
   left: 50%;
   margin: 0;
   transform: translate(-50%, -50%);
@@ -49,51 +33,52 @@ body { margin: 0; }
   flex-direction: column;
   align-items: center;
   gap: clamp(14px, 2.6vh, 25px);
-  color: #253d39;
+  color: #f6fcf9;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
 .project-title span {
   letter-spacing: .16em;
   padding-left: .16em;
+  text-shadow: 0 2px 10px #002c32b3, 0 6px 28px #00292f;
 }
 .project-title svg {
   width: clamp(43px, 4vw, 58px);
   aspect-ratio: 1;
-  border: 1px solid #37463dad;
+  border: 1px solid #d5f3eeaa;
   border-radius: 50%;
   padding: 7px;
-  background: #fff;
+  background: #03373d7a;
   fill: none; stroke: currentColor; stroke-width: 1.6;
   stroke-linecap: round; stroke-linejoin: round;
   transition: background-color .2s, transform .2s;
 }
-.project-title a:hover svg, .project-title a:focus-visible svg { background: #edf4f1; transform: translateX(3px); }
+.project-title a:hover svg, .project-title a:focus-visible svg { background: #125a61d6; transform: translateX(3px); }
 .tools {
   position: absolute;
   top: max(clamp(12px, 2.7vh, 32px), env(safe-area-inset-top));
   right: max(clamp(12px, 2.6vw, 44px), env(safe-area-inset-right));
   display: flex;
   padding: 3px;
-  border: 1px solid #dce3df;
+  border: 1px solid #d1f1ed70;
   border-radius: 32px;
-  background: #fff;
+  background: #052e36c4;
+  backdrop-filter: blur(12px);
 }
 .tools button {
   display: grid; place-items: center;
   width: 44px; height: 44px; padding: 0;
   border: 0; border-radius: 50%;
-  background: transparent; color: #354239; cursor: pointer;
+  background: transparent; color: #f1faf8; cursor: pointer;
 }
 .tools button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linejoin: round; stroke-linecap: round; }
-.tools button:hover, .tools button[aria-pressed="true"] { background: #edf4f1; }
+.tools button:hover, .tools button[aria-pressed="true"] { background: #b4ece828; }
 .tools button:disabled { opacity: .45; }
 .tools .on, .tools [aria-pressed="true"] .off { display: none; }
 .tools [aria-pressed="true"] .on { display: inline; }
-a:focus-visible, button:focus-visible { outline: 2px solid #1f524b; outline-offset: 4px; border-radius: 5px; }
+a:focus-visible, button:focus-visible { outline: 2px solid #efffff; outline-offset: 4px; border-radius: 5px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-aspect-ratio: 4/5) {
-  .shore-view img { width: max(100%, 50vh); width: max(100%, 50dvh); }
   .project-title { font-size: clamp(44px, 10.5vw, 76px); }
 }
 @media (max-height: 420px) { .tools { top: max(7px, env(safe-area-inset-top)); } }
