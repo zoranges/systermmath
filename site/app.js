@@ -1,7 +1,7 @@
 "use strict";
 
 import { buildPaperArchive, buildTopicMatrix } from "./library.js";
-import { ATTEMPTS_KEY, completeQuestion, fishCount, isCompleted, onProgressChange, readAttempts } from "./progress.js";
+import { ATTEMPTS_KEY, completeQuestion, fishCount, onProgressChange, readAttempts } from "./progress.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
@@ -120,28 +120,10 @@ function saveAttempt(id, attempt) {
   return earned;
 }
 
-function updateCompletionButton(button) {
-  const done = isCompleted(button.dataset.completeQuestion);
-  button.disabled = done;
-  button.textContent = done ? "已完成" : "标记为已做";
-}
-
-function completionButton(id) {
-  const button = element("button", "completion-control");
-  button.type = "button";
-  button.dataset.completeQuestion = id;
-  updateCompletionButton(button);
-  button.addEventListener("click", () => {
-    if (completeQuestion(id)) ui.copyStatus.textContent = "已记录，这道题为鱼群增加了一条鱼。";
-  });
-  return button;
-}
-
 function updateOceanProgress(count) {
   const value = byId("fish-count");
   value.textContent = String(count);
   value.closest("a").setAttribute("aria-label", `返回数海漫游，查看 ${count} 条鱼`);
-  for (const button of document.querySelectorAll("[data-complete-question]")) updateCompletionButton(button);
 }
 updateOceanProgress(fishCount());
 onProgressChange(updateOceanProgress);
@@ -691,7 +673,6 @@ function paperSheet(year, sections, source) {
       item.append(body);
       if (question.options?.length) item.append(paperOptions(question.options));
       if (question.score) item.append(element("p", "paper-question-note", "（本题满分 " + question.score + " 分）"));
-      if (question.kind !== "choice") item.append(completionButton(question.id));
       list.append(item);
     }
     block.append(list);
@@ -876,7 +857,6 @@ function questionDetail(question, content, practice) {
     detail.append(body);
   }
   const actions = element("div", "question-links");
-  if (!practice && question.kind !== "choice") actions.append(completionButton(question.id));
   if (question.label) actions.append(element("span", "", "原卷题号 " + question.label));
   if (Number.isInteger(question.page) && question.page > 0) {
     const source = element("a", "", "合订本第 " + question.page + " 页");
