@@ -783,20 +783,19 @@ h1, h2, p { margin: 0; }
 .paper-stage { min-width: 0; }
 
 .paper-sheet {
-  --paper-ink: #182321;
-  --paper-accent: #254d43;
-  --paper-muted: #4d605b;
-  --paper-rule: #becbc6;
-  --paper-tint: #edf3f0;
+  --paper-ink: #000;
+  --paper-accent: #000;
+  --paper-muted: #000;
+  --paper-rule: #000;
+  --paper-tint: transparent;
   width: min(210mm, 100%);
   min-height: 297mm;
   margin: 0 auto;
   padding: 23mm 22mm;
   color: var(--paper-ink);
   background: #fff;
-  border: 1px solid #e4e8e2;
   border-radius: .2rem;
-  box-shadow: 0 1.4rem 3.6rem rgba(24, 35, 33, .14);
+  box-shadow: 0 1.4rem 3.6rem rgba(0, 0, 0, .12);
   font-family: "FandolSong", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
   font-size: 10.8pt;
   line-height: 1.62;
@@ -843,12 +842,14 @@ h1, h2, p { margin: 0; }
   align-items: baseline;
   gap: 0 .4em;
   margin: 0 0 .9rem;
-  padding: .5rem .82rem;
-  border-left: 3px solid var(--paper-accent);
-  color: var(--paper-accent);
-  background: var(--paper-tint);
-  font: 700 1rem/1.4 var(--sans);
+  padding: 0 0 .38rem;
+  border-bottom: 1.2px solid var(--paper-rule);
+  color: var(--paper-ink);
+  background: none;
+  font: 700 1rem/1.45 var(--sans);
 }
+
+.paper-section + .paper-section { margin-top: 2rem; }
 
 .paper-section-note {
   flex-basis: 100%;
@@ -911,14 +912,11 @@ h1, h2, p { margin: 0; }
 
 .paper-option {
   display: grid;
-  grid-template-columns: 1.85em minmax(0, 1fr);
+  grid-template-columns: 1.6em minmax(0, 1fr);
   align-items: start;
 }
 
-.paper-option-label {
-  color: var(--paper-accent);
-  font: 700 .92rem/1.72 var(--sans);
-}
+.paper-option-label { font: inherit; color: inherit; }
 
 .paper-option-body { min-width: 0; }
 .paper-option-body p { margin: 0 0 .18em; }

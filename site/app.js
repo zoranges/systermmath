@@ -536,7 +536,7 @@ function paperOptions(options) {
   const list = element("div", wide ? "paper-options is-wide" : "paper-options");
   options.forEach((option, index) => {
     const row = element("div", "paper-option");
-    row.append(element("span", "paper-option-label", "(" + CHOICE_LETTERS[index] + ")"));
+    row.append(element("span", "paper-option-label", CHOICE_LETTERS[index] + "."));
     const content = element("div", "paper-option-body");
     content.innerHTML = option;
     row.append(content);
