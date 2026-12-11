@@ -106,7 +106,7 @@ export function createDeviceGravity({onChange, onStatus}) {
 
   function start() {
     const enabled = sources.filter(source => source.allowed || source.remembered);
-    if (disposed || document.hidden || listening || !enabled.length) return;
+    if (disposed || document.hidden || listening || status === 'requesting' || !enabled.length) return;
     for (const source of enabled) window.addEventListener(source.event, source.read);
     listening = true;
     setStatus('listening');
@@ -115,9 +115,11 @@ export function createDeviceGravity({onChange, onStatus}) {
   }
 
   async function ask() {
+    stop();
+    setStatus('requesting');
     // Invoke each permission API within the original click's activation.
-    // A partial grant is enough to determine the direction of gravity.
-    await Promise.all(sources.filter(source => !source.allowed).map(async source => {
+    // Ask again on a manual retry, including when a previous grant yielded no data.
+    await Promise.all(sources.filter(source => typeof source.api.requestPermission === 'function').map(async source => {
       source.asked = true;
       source.remembered = false;
       try { source.allowed = await source.api.requestPermission() === 'granted'; }
@@ -128,7 +130,6 @@ export function createDeviceGravity({onChange, onStatus}) {
       const granted = sources.filter(source => source.asked && source.allowed).map(source => source.event);
       window.sessionStorage.setItem(grantKey, granted.join(','));
     } catch { /* The browser still enforces its own permission. */ }
-    stop();
     if (sources.some(source => source.allowed || source.remembered)) {
       setStatus('listening');
       start();
