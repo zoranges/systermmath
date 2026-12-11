@@ -830,158 +830,105 @@ h1, h2, p { margin: 0; }
 
 .paper-stage { min-width: 0; }
 
+.paper-mode { background: #eff1f4; }
+
 .paper-sheet {
-  --paper-ink: #000;
-  --paper-accent: #000;
-  --paper-muted: #000;
-  --paper-rule: #000;
-  --paper-tint: transparent;
   width: min(210mm, 100%);
-  min-height: 297mm;
-  margin: 0 auto;
-  padding: 23mm 22mm;
-  color: var(--paper-ink);
-  background: #fff;
-  border-radius: .2rem;
-  box-shadow: 0 1.4rem 3.6rem rgba(0, 0, 0, .12);
-  font-family: "FandolSong", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
-  font-size: 10.8pt;
-  line-height: 1.62;
+  margin: auto;
+  padding: 15mm 17mm;
+  color: #15181d;
+  background: white;
+  box-shadow: 0 1px 3px #14243a12, 0 10px 32px #14243a0c;
+  font: 1.04rem/1.85 "Times New Roman", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+  letter-spacing: normal;
 }
 
-.paper-masthead {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  gap: 1.1rem;
-}
-
-.paper-year {
-  color: var(--paper-accent);
-  font: 700 2.5rem/1 var(--sans);
-  letter-spacing: -.03em;
-  font-variant-numeric: tabular-nums;
-}
-
-.paper-kicker {
-  color: var(--paper-muted);
-  font: 400 .74rem/1.3 var(--sans);
-  letter-spacing: .1em;
-}
-
+.paper-masthead { text-align: center; }
+.paper-kicker { font-size: 1.15em; font-weight: 600; letter-spacing: .09em; }
 .paper-title {
-  margin: .18rem 0 0;
-  color: var(--paper-ink);
-  font: 700 1.5rem/1.15 var(--sans);
-  letter-spacing: .02em;
+  margin: .18em 0;
+  font-size: 1.86em;
+  line-height: 1.45;
+  letter-spacing: .48em;
+  text-indent: .48em;
 }
-
-.paper-rule {
-  height: 2px;
-  margin: .95rem 0 1.6rem;
-  background: var(--paper-accent);
-}
-
-.paper-section { margin-top: 1.75rem; }
-
+.paper-meta { font-size: .88em; letter-spacing: .12em; }
+.paper-rule { margin-top: .85em; border-top: 4px double currentColor; }
+.paper-section { margin-top: 1.5em; }
 .paper-section-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 .4em;
-  margin: 0 0 .9rem;
-  padding: 0 0 .38rem;
-  border-bottom: 1.2px solid var(--paper-rule);
-  color: var(--paper-ink);
-  background: none;
-  font: 700 1rem/1.45 var(--sans);
+  margin: 0 0 .75em;
+  font-size: 1.13em;
+  line-height: 1.65;
+  letter-spacing: .04em;
 }
-
-.paper-section + .paper-section { margin-top: 2rem; }
-
 .paper-section-note {
-  flex-basis: 100%;
-  color: var(--paper-muted);
-  font: 400 .76rem/1.55 var(--sans);
+  display: block;
+  margin-top: .28em;
+  color: #373b41;
+  font-size: .81em;
+  font-weight: normal;
+  letter-spacing: normal;
 }
-
-.paper-question-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+.paper-question-list { margin: 0; padding: 0; list-style: none; }
 .paper-question {
   display: grid;
-  grid-template-columns: 2.45em minmax(0, 1fr);
-  column-gap: .1em;
-  padding: .4em 0;
+  grid-template-columns: 1.55em minmax(0, 1fr);
+  column-gap: .55em;
+  align-items: baseline;
+  padding-block: .52em;
 }
-
-.paper-question-label {
-  color: var(--paper-accent);
-  font: 700 .95rem/1.72 var(--sans);
-  font-variant-numeric: tabular-nums;
-}
-
-.paper-question-body { min-width: 0; }
-.paper-question-body > :first-child { margin-top: 0; }
-.paper-question-body p { margin: 0 0 .35em; text-align: justify; }
-.paper-question-body ul,
-.paper-question-body ol { margin: .3em 0 .4em; padding-left: 1.6em; }
-.paper-question-body img,
-.paper-question-body svg:not(.katex svg) {
+.paper-section:has(.visually-hidden) .paper-question { grid-template-columns: 3em minmax(0, 1fr); }
+.paper-question-label { font-weight: bold; text-align: right; white-space: nowrap; }
+.paper-question-body, .paper-option-body { min-width: 0; overflow-wrap: anywhere; }
+.paper-question-body p + p { margin-top: .36em; }
+.paper-question-body :is(ul, ol) { margin: .3em 0; padding-left: 1.6em; }
+.paper-sheet img {
   display: block;
-  max-width: 72%;
-  max-height: 70mm;
-  height: auto;
-  margin: .55em auto;
-}
-
-.paper-sheet .katex { font-size: 1.04em; }
-.paper-sheet .katex-display {
-  margin: .55em 0;
   max-width: 100%;
-  overflow-x: clip;
-  padding-block: .1em;
+  max-height: 62mm;
+  height: auto;
+  margin: .65em auto;
 }
+.paper-sheet table {
+  margin: .75em auto;
+  border-collapse: collapse;
+  border-block: 1.4px solid;
+}
+.paper-sheet :is(th, td) { padding: .16em .65em; text-align: center; font-weight: normal; }
+.paper-sheet thead { border-bottom: 1px solid; }
+.paper-sheet .katex { font-size: 1.08em; }
+.paper-sheet .katex-display { margin: .6em 0; padding-block: .2em; overflow-x: auto; }
 .paper-sheet .katex-display > .katex { min-width: max-content; }
-
 .paper-options {
   display: grid;
   grid-column: 2;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .18em 1.8em;
-  margin-top: .2em;
+  grid-template-columns: repeat(var(--columns, 1), minmax(0, 1fr));
+  gap: .4em 1.1em;
+  margin-top: .55em;
 }
-
-.paper-options.is-wide { grid-template-columns: minmax(0, 1fr); }
-
+.paper-sheet.measuring .paper-options { grid-template-columns: max-content; }
+.paper-sheet.measuring .paper-option { grid-template-columns: 1.55em max-content; }
+.paper-sheet.measuring .paper-option-body { white-space: nowrap; }
+.paper-sheet .paper-option-body img { width: 9em; }
+.paper-sheet .paper-option:has(img) { align-items: center; }
+.paper-sheet .paper-question-body > p, .paper-option-body { overflow-x: auto; }
+.paper-sheet .paper-option-body:has(.katex) { padding-block: .15em; }
 .paper-option {
   display: grid;
-  grid-template-columns: 1.6em minmax(0, 1fr);
-  align-items: start;
+  grid-template-columns: 1.55em minmax(0, 1fr);
+  align-items: baseline;
 }
-
-.paper-option-label { font: inherit; color: inherit; }
-
-.paper-option-body { min-width: 0; }
-.paper-option-body p { margin: 0 0 .18em; }
-.paper-question-note {
-  grid-column: 2;
-  margin: .1em 0 0;
-  color: var(--paper-muted);
-  font: 400 .74rem/1.5 var(--sans);
-}
-
+.paper-question-note { font-size: .93em; white-space: nowrap; }
 .paper-colophon {
-  margin-top: 2.2rem;
-  padding-top: .8rem;
-  border-top: 1px solid var(--paper-rule);
-  color: var(--paper-muted);
-  font: 400 .74rem/1.5 var(--sans);
-  text-align: right;
+  margin-top: 2.4em;
+  padding-top: .8em;
+  border-top: 1px solid;
+  font-size: .84em;
+  text-align: center;
+  letter-spacing: .08em;
 }
+.paper-credits { margin-top: .4em; color: #555; font-size: .9em; }
+
 
 .practice-reader {
   min-width: 0;
@@ -1839,45 +1786,54 @@ body {
   .quiz-option:has(input:checked) { border-color: Highlight; }
 }
 
-@media (max-width: 58rem) {
-  .paper-reader { padding-top: 1.4rem; }
-  .paper-sheet { padding: 16mm 12mm; font-size: 10.4pt; }
+@media screen and (max-width: 58rem) {
+  .paper-reader { padding: 1rem 2vw 2rem; }
+  .paper-sheet { padding: 6vw; font-size: 1rem; }
 }
 
-@media (max-width: 48rem) {
-  .paper-toolbar { justify-content: center; }
-  .paper-sheet { padding: 11mm 8mm; font-size: 9.9pt; }
-  .paper-masthead { gap: .7rem; }
-  .paper-year { font-size: 2rem; }
-  .paper-title { font-size: 1.25rem; }
-  .paper-question { grid-template-columns: 2.1em minmax(0, 1fr); }
-  .paper-options { grid-template-columns: minmax(0, 1fr); }
-}
-
-@media (max-width: 33rem) {
+@media screen and (max-width: 40rem) {
+  .paper-reader { padding-inline: 0; }
+  .paper-toolbar { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 4vw; }
+  .paper-switcher { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; }
+  .paper-sheet { padding: 2rem 4vw; font-size: .96rem; }
+  .paper-kicker { font-size: 1em; letter-spacing: .04em; }
+  .paper-title { font-size: 1.6em; }
+  .paper-sheet :is(th, td) { padding-inline: .25em; }
+  .paper-question { column-gap: .35em; }
   .paper-original-link { padding-inline: .5rem; font-size: .74rem; }
-  .paper-sheet { padding: 9mm 6mm; font-size: 9.6pt; }
+}
+
+/* Use the actual A4 text width for measurements before the print dialog opens. */
+.paper-reader.printing .paper-sheet {
+  width: 174mm;
+  padding: 0;
+  font-size: 11pt;
 }
 
 @media print {
-  @page { size: A4; margin: 20mm 18mm; }
-
-  body { background: #fff; }
-  .masthead, .paper-toolbar, .introduction, .syllabus, .browser, .topic-overview, .skip-link { display: none !important; }
-
-  .paper-mode .workspace { display: block; }
-  .paper-reader { display: block !important; padding: 0; }
+  @page {
+    size: A4;
+    margin: 17mm 18mm 19mm;
+    @bottom-center { content: "数学一　　第 " counter(page) " 页　共 " counter(pages) " 页"; font: 9pt SimSun, serif; }
+  }
+  body.paper-mode { background: white; color: black; }
+  .masthead, .paper-toolbar, .introduction, .syllabus, .browser, .topic-overview, .skip-link,
+  .ink-toggle, .ink-overlay { display: none !important; }
+  .paper-mode .workspace { display: block; min-height: 0; }
+  .paper-reader { padding: 0; }
   .paper-sheet {
     width: auto;
-    min-height: 0;
     margin: 0;
     padding: 0;
-    border: 0;
-    border-radius: 0;
     box-shadow: none;
+    font-size: 11pt;
+    line-height: 1.68;
+    color: black;
   }
+  .paper-section { margin-top: 1.1em; }
   .paper-section-heading { break-after: avoid; }
-  .paper-question { break-inside: avoid; }
+  .paper-question { break-inside: avoid; padding-block: .38em; }
+  .paper-options { gap: .28em 1.1em; }
   .paper-colophon { display: none; }
 }
 

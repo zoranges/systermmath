@@ -613,27 +613,51 @@ async function loadPaper(year) {
   return request;
 }
 
-function paperOptions(options) {
-  // Two options per row only when every choice stays short in print, mirroring
-  // the booklet's short-choice layout; KaTeX's hidden MathML must not count.
-  const width = (html) => {
-    const template = document.createElement("template");
-    template.innerHTML = html;
-    for (const node of template.content.querySelectorAll(".katex-mathml")) node.remove();
-    return [...(template.content.textContent ?? "").replace(/\s+/gu, "")]
-      .reduce((total, char) => total + (/[\u2e80-\uffff]/u.test(char) ? 2 : 1), 0);
-  };
-  const wide = options.some(option => width(option) > 34);
-  const list = element("div", wide ? "paper-options is-wide" : "paper-options");
+function paperOptions(options, stem) {
+  const list = element("div", "paper-options");
   options.forEach((option, index) => {
     const row = element("div", "paper-option");
     row.append(element("span", "paper-option-label", CHOICE_LETTERS[index] + "."));
     const content = element("div", "paper-option-body");
     content.innerHTML = option;
+    // Markdown parsed standalone numbers such as "3." as empty lists.
+    const number = content.querySelector("ol:has(> li:only-child:empty)");
+    if (number) number.replaceWith(String(number.start));
     row.append(content);
     list.append(row);
   });
+  const diagrams = list.querySelectorAll("img");
+  if (diagrams.length === 1 && list.lastElementChild.contains(diagrams[0])) {
+    stem.append(diagrams[0]);
+  }
   return list;
+}
+
+function layoutPaper(sheet) {
+  if (!sheet?.clientWidth) return;
+  const formulas = sheet.querySelectorAll(".katex");
+  for (const formula of formulas) formula.style.removeProperty("font-size");
+
+  // Measure the typeset choices together so every row uses the same columns.
+  const groups = [...sheet.querySelectorAll(".paper-options")];
+  sheet.classList.add("measuring");
+  const columns = groups.map(group => {
+    const widest = Math.max(...Array.from(group.children, option => option.offsetWidth)) + 2;
+    const gap = parseFloat(getComputedStyle(group).columnGap);
+    return [4, 2, 1].find(n => n * widest + (n - 1) * gap <= group.clientWidth) ?? 1;
+  });
+  sheet.classList.remove("measuring");
+  groups.forEach((group, i) => group.style.setProperty("--columns", columns[i]));
+
+  const sizes = [];
+  for (const formula of formulas) {
+    const container = formula.closest(".katex-display, p, li, .paper-option-body, .paper-question-body");
+    const width = Math.max(formula.scrollWidth, formula.getBoundingClientRect().width);
+    if (container.clientWidth && width > container.clientWidth + 1) {
+      sizes.push([formula, parseFloat(getComputedStyle(formula).fontSize) * (container.clientWidth - 2) / width]);
+    }
+  }
+  for (const [formula, size] of sizes) formula.style.fontSize = Math.max(10, size) + "px";
 }
 
 function paperSheet(year, sections, source) {
@@ -641,13 +665,11 @@ function paperSheet(year, sections, source) {
   sheet.setAttribute("aria-label", year + " 年数学一原卷");
 
   const masthead = element("header", "paper-masthead");
-  masthead.append(element("p", "paper-year", year));
-  const heading = element("div", "paper-heading");
+  masthead.append(element("p", "paper-kicker", year + " 年全国硕士研究生招生考试"));
   const title = element("h2", "paper-title", "数学一");
   title.id = "paper-reader-title";
   title.tabIndex = -1;
-  heading.append(element("p", "paper-kicker", "全国硕士研究生招生考试"), title);
-  masthead.append(heading);
+  masthead.append(title);
   sheet.append(masthead, element("div", "paper-rule"));
 
   let total = 0;
@@ -656,7 +678,13 @@ function paperSheet(year, sections, source) {
     const sectionHeading = element("h3", "paper-section-heading");
     if (section.label) sectionHeading.append(element("span", "paper-section-label", section.label + "、"));
     sectionHeading.append(element("span", "paper-section-title", section.title));
-    if (section.note) sectionHeading.append(element("span", "paper-section-note", section.note));
+    const score = section.questions[0]?.score;
+    const uniformScore = score && section.questions.every(question => question.score === score);
+    if (section.note || uniformScore) {
+      let note = (section.note || "").replaceAll(",", "，").replaceAll(".", "。");
+      if (uniformScore) note = [note, "每小题 " + score + " 分"].filter(Boolean).join("，");
+      sectionHeading.append(element("span", "paper-section-note", note));
+    }
     // Old papers without a section heading number each question itself (三、四、…),
     // so the synthesized group title stays available to screen readers only.
     if (!section.label) sectionHeading.classList.add("visually-hidden");
@@ -667,26 +695,34 @@ function paperSheet(year, sections, source) {
       total += 1;
       const item = element("li", "paper-question");
       item.id = "pq-" + question.id;
-      item.append(element("span", "paper-question-label", question.label));
+      const label = question.label.match(/[0-9]+/u)?.[0];
+      item.append(element("span", "paper-question-label", label ? label + "." : question.label));
       const body = element("div", "paper-question-body");
       body.innerHTML = question.stem ?? question.html ?? "";
       item.append(body);
-      if (question.options?.length) item.append(paperOptions(question.options));
-      if (question.score) item.append(element("p", "paper-question-note", "（本题满分 " + question.score + " 分）"));
+      if (question.options?.length) item.append(paperOptions(question.options, body));
+      if (question.score && !uniformScore) {
+        const points = element("span", "paper-question-note", "（本题满分 " + question.score + " 分）");
+        const first = body.firstElementChild;
+        if (first?.matches("p")) first.prepend(points);
+        else body.prepend(points);
+      }
       list.append(item);
     }
     block.append(list);
     sheet.append(block);
   }
 
-  const footer = element("footer", "paper-colophon", "共 " + total + " 题 · " +
-    (source ? "LaTeX 排版" : "原版 LaTeX 排版复刻"));
+  masthead.append(element("p", "paper-meta", "全卷共 " + total + " 题"));
+  const footer = element("footer", "paper-colophon", year + " 年数学一 · 试卷终");
   if (source) {
     const attribution = element("a", "", "TsekaLuk 真题转录来源");
     attribution.href = source;
     const license = element("a", "", "CC BY-NC-SA 4.0");
     license.href = "https://creativecommons.org/licenses/by-nc-sa/4.0/";
-    footer.append(" · ", attribution, " · ", license);
+    const credits = element("div", "paper-credits");
+    credits.append(attribution, " · ", license);
+    footer.append(credits);
   }
   sheet.append(footer);
   return sheet;
@@ -752,7 +788,10 @@ function renderPaper() {
     if (!stage.isConnected) return;
     const sheet = paperSheet(year, paper.sections ?? [], paper.source);
     stage.replaceChildren(sheet);
-    fitMath(sheet);
+    layoutPaper(sheet);
+    for (const image of sheet.querySelectorAll("img")) {
+      if (!image.complete) image.addEventListener("load", refreshPaper, { once: true });
+    }
   }, () => {
     if (!stage.isConnected) return;
     const message = element("p", "main-status", "原卷加载失败，可以重试。");
@@ -1206,6 +1245,7 @@ window.addEventListener("resize", () => {
   mathFitTimer = setTimeout(() => {
     fitMath(ui.practiceReader);
     fitMath(ui.list);
+    refreshPaper();
   }, 160);
 });
 
@@ -1213,5 +1253,21 @@ if (document.fonts?.ready) {
   document.fonts.ready.then(() => {
     fitMath(ui.practiceReader);
     fitMath(ui.list);
+    refreshPaper();
   });
 }
+
+
+function refreshPaper() {
+  layoutPaper(ui.paperReader.querySelector(".paper-sheet"));
+}
+
+document.fonts.addEventListener("loadingdone", refreshPaper);
+window.addEventListener("beforeprint", () => {
+  ui.paperReader.classList.add("printing");
+  refreshPaper();
+});
+window.addEventListener("afterprint", () => {
+  ui.paperReader.classList.remove("printing");
+  refreshPaper();
+});
