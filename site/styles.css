@@ -201,6 +201,19 @@ h1, h2, p { margin: 0; }
   box-shadow: 0 1px 3px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .04);
 }
 .mode-link[aria-current="page"] .mode-icon { color: var(--accent); }
+.syllabus-document {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 2.75rem;
+  margin-inline: auto var(--gutter);
+  color: var(--accent-strong);
+  font-size: .86rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.syllabus-document:hover, .syllabus-document:focus-visible { text-decoration: underline; }
+.syllabus-pages a { color: var(--accent-strong); text-underline-offset: .15em; }
 
 .mode-icon {
   position: relative;
@@ -1761,16 +1774,24 @@ body {
   .practice-navigation { gap: .35rem; }
 }
 
-@media (max-width: 33rem) {
-  :root { --gutter: .92rem; --bar-height: 5.8rem; }
+@media (max-width: 43rem) {
+  :root { --bar-height: 5.8rem; }
   .masthead-inner {
     display: grid;
+    grid-template-areas: "brand document" "modes modes";
+    grid-template-columns: 1fr auto;
     grid-template-rows: auto auto;
     justify-content: stretch;
     gap: .05rem;
     padding-bottom: .44rem;
   }
-  .wordmark { justify-self: start; min-height: 2.6rem; font-size: .88rem; }
+  .wordmark { grid-area: brand; justify-self: start; min-height: 2.6rem; }
+  .syllabus-document { grid-area: document; margin: 0; }
+  .mode-nav { grid-area: modes; justify-content: center; }
+}
+@media (max-width: 33rem) {
+  :root { --gutter: .92rem; }
+  .wordmark { font-size: .88rem; }
   .book-mark { width: 1.65rem; height: 1.65rem; }
   .book-mark::before { inset: .32rem .36rem; }
   .book-mark::after { inset: .36rem auto .36rem .56rem; }

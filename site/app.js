@@ -307,8 +307,10 @@ function updateScope() {
   ui.syllabusNote.hidden = !note;
   if (ui.syllabusSummary.textContent !== note) ui.syllabusNote.open = false;
   ui.syllabusSummary.textContent = note;
-  ui.syllabusPages.textContent = pageRange ? "考试大纲第 " + pageRange + " 页" : "";
-  ui.syllabusPages.hidden = !pageRange;
+  const pdfPage = topic?.pages?.pdf?.[0];
+  ui.syllabusPages.hash = pdfPage ? "page=" + pdfPage : "";
+  ui.syllabusPages.textContent = pageRange ? "查看大纲原文第 " + pageRange + " 页" : "";
+  ui.syllabusPages.parentElement.hidden = !pageRange;
 }
 
 function questionMatchesQuery(question, query) {
