@@ -726,6 +726,12 @@ h1, h2, p { margin: 0; }
 .paper-original-link:hover { background: var(--selected); }
 .paper-original-link:focus-visible { outline-offset: -3px; }
 
+.archive-hint {
+  margin-top: .85rem;
+  color: var(--subtle);
+  font-size: .82rem;
+}
+
 .paper-mode .workspace {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto;

@@ -380,8 +380,12 @@ function render(target, focusQuestion) {
   ui.resultCount.textContent = "共 " + matched.length + " 题";
 
   const practice = state.mode === "practice";
-  ui.paperArchive.hidden = practice || filtered || Boolean(state.scope || target) || state.page > 1;
-  ui.list.hidden = practice || matched.length === 0;
+  // The default year-archive view is an index: it lists every year instead of
+  // dumping all 519 questions, and only expands into a list once a year, topic,
+  // search term or page is chosen.
+  const archiveView = !practice && !filtered && !state.scope && !target && state.page === 1;
+  ui.paperArchive.hidden = practice || !archiveView;
+  ui.list.hidden = practice || archiveView || matched.length === 0;
   ui.practiceReader.hidden = !practice || matched.length === 0;
   if (practice) {
     ui.list.replaceChildren();
@@ -390,9 +394,9 @@ function render(target, focusQuestion) {
   } else {
     ui.practiceReader.replaceChildren();
     const start = (state.page - 1) * PAGE_SIZE;
-    const page = matched.slice(start, start + PAGE_SIZE);
+    const page = archiveView ? [] : matched.slice(start, start + PAGE_SIZE);
     ui.list.replaceChildren(...page.map(questionRow));
-    renderPagination(pageCount);
+    renderPagination(archiveView ? 0 : pageCount);
   }
 
   if (matched.length) setStatus("");
