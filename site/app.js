@@ -297,26 +297,20 @@ function updatePracticeProgress(matched = matchingQuestions()) {
     if (attempt?.correct) correct += 1;
   }
   ui.practiceProgress.textContent = `已作答 ${answered} / ${matched.length} · 答对 ${correct}`;
-  renderPracticeRail(matched, answered, correct);
+  renderPracticeRail(matched);
 }
 
-function renderPracticeRail(matched, answered, correct) {
+function renderPracticeRail(matched) {
   const rail = ui.practiceRail;
   if (!rail || state.mode !== "practice") return;
-
-  const head = element("div", "practice-rail-head");
-  head.append(
-    element("h3", "practice-rail-title", "作答热力图"),
-    element("span", "practice-rail-meta", `${answered}/${matched.length}`),
-  );
 
   const grid = element("div", "practice-heat");
   matched.forEach((question, index) => {
     const attempt = attempts.get(question.id);
-    const cell = element("button", "practice-heat-cell");
+    const cell = element("button", "practice-heat-cell", String(index + 1));
     cell.type = "button";
     cell.dataset.state = attempt ? (attempt.correct ? "correct" : "wrong") : "empty";
-    const source = `${String(index + 1).padStart(2, "0")} · ${question.year} 年 · 第 ${question.number} 题`;
+    const source = `${index + 1} · ${question.year} 年 · 第 ${question.number} 题`;
     const status = attempt ? (attempt.correct ? "已答对" : "已答错") : "未作答";
     cell.title = `${source} · ${status}`;
     cell.setAttribute("aria-label", cell.title);
@@ -329,22 +323,7 @@ function renderPracticeRail(matched, answered, correct) {
     grid.append(cell);
   });
 
-  const legend = element("div", "practice-rail-legend");
-  for (const [label, tone] of [["未答", "empty"], ["答错", "wrong"], ["答对", "correct"]]) {
-    const item = element("span", "practice-rail-legend-item");
-    const dot = element("span", "practice-rail-dot");
-    dot.dataset.state = tone;
-    item.append(dot, document.createTextNode(label));
-    legend.append(item);
-  }
-
-  const accuracy = answered ? Math.round((correct / answered) * 100) : 0;
-  rail.replaceChildren(
-    head,
-    grid,
-    legend,
-    element("p", "practice-rail-note", `正确率 ${accuracy}% · 点色块跳转`),
-  );
+  rail.replaceChildren(grid);
 }
 
 function updateMode() {
