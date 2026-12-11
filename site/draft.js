@@ -1,4 +1,4 @@
-import { scoped } from "./account.js";
+import { drawingSync } from "./drawing-sync.js";
 // Geometry is stored in paper coordinates, independent of tablet orientation.
 const paper = document.getElementById("paper");
 const ctx = paper.getContext("2d");
@@ -11,79 +11,43 @@ const earlier = document.getElementById("earlier");
 const later = document.getElementById("later");
 const append = document.getElementById("append");
 const pageNumber = document.getElementById("sheet-number");
-const fallback = new Map();
-let currentId;
 let sheets = [];
 let index = 0;
 let erasing = false;
 let pointer = null;
 let stroke;
-let revision = 0;
-
-const database = new Promise((resolve, reject) => {
-  const request = indexedDB.open(scoped("math-i-drafts"), 1);
-  request.onupgradeneeded = () => request.result.createObjectStore("pages");
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-}).catch(() => null);
 
 function newSheet() {
   return { height: matchMedia("(max-width: 42rem)").matches ? 910 : 625, strokes: [] };
 }
 
-function store() {
-  const id = currentId;
-  const version = ++revision;
-  const snapshot = sheets;
-  status.textContent = "保存中…";
-  const record = { sheets: snapshot };
-  fallback.set(id, record);
-  database.then(db => {
-    const failed = () => {
-      if (version === revision) status.textContent = "仅暂存在本页，请勿刷新";
-    };
-    if (!db) return failed();
-    try {
-      const transaction = db.transaction("pages", "readwrite");
-      transaction.onabort = failed;
-      transaction.oncomplete = () => {
-        if (version === revision) status.textContent = "已保存到本机";
-        if (fallback.get(id) === record) fallback.delete(id);
-      };
-      transaction.objectStore("pages").put(snapshot, id);
-    } catch {
-      failed();
+const sync = drawingSync({
+  status, finish,
+  decode(saved) {
+    if (saved === null) return [newSheet()];
+    if (!Array.isArray(saved) || !saved.length || !saved.every(sheet =>
+      [625, 910].includes(sheet?.height) && Array.isArray(sheet.strokes) &&
+      sheet.strokes.every(line => line?.width > 0 && Array.isArray(line.points) &&
+        line.points.length && line.points.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))))) {
+      throw new Error("草稿数据无法读取");
     }
-  });
-}
+    return saved;
+  },
+  activate(value) {
+    sheets = value || [];
+    index = 0;
+    paper.style.pointerEvents = value ? "" : "none";
+    for (const button of [pen, rubber, undo, clear, earlier, later, append]) button.disabled = !value;
+    pageNumber.textContent = "";
+    ctx.clearRect(0, 0, paper.width, paper.height);
+    setEraser(false);
+    if (value) redraw();
+  },
+});
 
-export async function openDraft(id) {
-  finish();
-  currentId = id;
-  const version = ++revision;
-  paper.style.pointerEvents = "none";
-  status.textContent = "读取中…";
-  const db = await database;
-  let saved = fallback.get(id)?.sheets;
-  let available = Boolean(db) && !saved;
-  if (!saved && db) {
-    try {
-      saved = await new Promise((resolve, reject) => {
-        const request = db.transaction("pages").objectStore("pages").get(id);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    } catch {
-      throw new Error("Could not load the saved draft");
-    }
-  }
-  if (version !== revision) return;
-  sheets = saved ?? [newSheet()];
-  index = 0;
-  status.textContent = available ? (saved ? "已载入草稿" : "自动保存在本机") : "仅暂存在本页，请勿刷新";
-  paper.style.pointerEvents = "";
-  setEraser(false);
-  redraw();
+export function openDraft(id) {
+  // The workbook can render while the cloud request is pending.
+  sync.open("draft:" + id);
 }
 
 function draw(line, start = 0) {
@@ -159,29 +123,31 @@ function finish(event) {
   pointer = null;
   sheets[index].strokes.push(stroke);
   controls();
-  store();
+  sync.changed();
 }
 
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) paper.addEventListener(type, finish);
-window.addEventListener("pagehide", () => finish());
 pen.onclick = () => setEraser(false);
 rubber.onclick = () => setEraser(true);
 undo.onclick = () => {
+  finish();
   sheets[index].strokes.pop();
   redraw();
-  store();
+  sync.changed();
 };
 clear.onclick = () => {
+  finish();
   if (!confirm("清空当前这张草稿纸？")) return;
   sheets[index].strokes = [];
   redraw();
-  store();
+  sync.changed();
 };
-earlier.onclick = () => { index--; redraw(); };
-later.onclick = () => { index++; redraw(); };
+earlier.onclick = () => { finish(); index--; redraw(); };
+later.onclick = () => { finish(); index++; redraw(); };
 append.onclick = () => {
+  finish();
   index = sheets.push(newSheet()) - 1;
   setEraser(false);
   redraw();
-  store();
+  sync.changed();
 };

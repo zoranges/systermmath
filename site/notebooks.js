@@ -1,4 +1,4 @@
-import {scoped} from "./account.js";
+import {readCloud, writeCloud, onFlush, setDirty} from "./cloud.js";
 import {learning, books, signedIn, subscribe, mutate, failure, retryRecord} from "./learning.js";
 import {renderMarkdown} from "./markdown.js";
 
@@ -6,7 +6,7 @@ const byId = id => document.getElementById(id);
 const title = byId("title");
 const source = byId("source");
 const shelves = {...books, comments: "我的评论"};
-const draftKey = scoped("notebook-draft");
+const draftKey = "notebook";
 const narrow = matchMedia("(max-width: 48rem)");
 const dates = new Intl.DateTimeFormat("zh-CN", {dateStyle: "medium", timeStyle: "short"});
 const find = id => learning.notes.find(note => note.id === id);
@@ -14,7 +14,14 @@ let active;
 let original;
 let busy = false;
 let previewTimer;
-let wasDirty = false;
+let draftVersion = 0;
+let backup = null;
+// undefined means nothing to upload. null removes a discarded or saved draft.
+let pending;
+let uploading;
+let draftTimer;
+let deadline;
+let conflict = false;
 
 function node(tag, text, cls) {
   const el = document.createElement(tag);
@@ -32,21 +39,89 @@ function warn(event) {
   event.preventDefault();
   event.returnValue = true;
 }
+function draftProblem(text = "") {
+  byId("draft-alert").hidden = !text;
+  byId("draft-alert").querySelector("span").textContent = text;
+  byId("draft-retry").hidden = conflict && dirty();
+  byId("draft-retry").textContent = conflict ? "查看云端草稿" : "重试";
+}
 function updateDraft() {
   const edited = dirty();
-  if (edited !== wasDirty) {
-    if (edited) window.addEventListener("beforeunload", warn);
+  if (!signedIn) {
+    if (edited || learning.notes.length) window.addEventListener("beforeunload", warn);
     else window.removeEventListener("beforeunload", warn);
-    wasDirty = edited;
+    return;
   }
-  // A tab-local recovery copy survives refresh without committing partial text.
-  try {
-    if (edited) sessionStorage.setItem(draftKey, JSON.stringify({
-      id: active, title: title.value, text: source.value, updated: original.updated,
-    }));
-    else sessionStorage.removeItem(draftKey);
-  } catch { /* The unload warning still protects edits. */ }
+  clearTimeout(draftTimer);
+  if (!edited && !backup && !uploading && byId("draft-alert").hidden) {
+    // A quick manual save can finish before the first backup starts.
+    pending = undefined;
+    clearTimeout(deadline);
+    deadline = undefined;
+    setDirty(draftKey, false);
+    return;
+  }
+  if (conflict) {
+    // A different editor owns this version. Never erase its newer draft.
+    if (!edited) pending = undefined;
+    draftProblem(edited ? "另一处已修改云端草稿。请将本页文字保存为副本。" : "另一处的云端草稿已保留。");
+    setDirty(draftKey, edited);
+    return;
+  }
+  pending = edited ? {id: active, title: title.value, text: source.value, updated: original.updated} : null;
+  setDirty(draftKey, true);
+  if (!edited) return void retryDraft();
+  draftTimer = setTimeout(retryDraft, 480);
+  deadline ??= setTimeout(retryDraft, 2500);
 }
+async function writePending() {
+  while (pending !== undefined) {
+    const snapshot = pending;
+    try {
+      const response = await writeCloud(draftKey, snapshot, draftVersion);
+      draftVersion = response.version;
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      const remote = await readCloud(draftKey);
+      // A lost response can leave a completed write looking like a conflict.
+      if (!["id", "title", "text", "updated"].every(key => remote.value?.[key] === snapshot?.[key])) {
+        conflict = true;
+        if (pending !== null) throw new Error("另一处已修改云端草稿。请将本页文字保存为副本。");
+        pending = undefined;
+        draftProblem("另一处的云端草稿已保留。");
+        return;
+      }
+      draftVersion = remote.version;
+    }
+    backup = snapshot;
+    if (pending === snapshot) pending = undefined;
+    draftProblem();
+  }
+}
+async function flushDraft() {
+  clearTimeout(draftTimer);
+  clearTimeout(deadline);
+  deadline = undefined;
+  if (conflict && dirty()) throw new Error("请先将本页文字保存为副本");
+  if (pending === undefined) return;
+  if (!uploading) {
+    uploading = writePending().catch(error => {
+      draftProblem(error.message);
+      throw error;
+    }).finally(() => {
+      uploading = null;
+      setDirty(draftKey, pending !== undefined);
+      if (original && !busy) editStatus();
+    });
+  }
+  await uploading;
+}
+function retryDraft() {
+  return flushDraft().catch(() => {}); // Error is shown beside the editor.
+}
+onFlush(flushDraft);
+window.addEventListener("online", retryDraft);
+
 function leaveEditor() {
   if (busy || (dirty() && !confirm("放弃未保存的修改？"))) return false;
   original = null;
@@ -93,21 +168,23 @@ function open(id, recovery) {
   if (recovery) {
     // Preserve the old version token for conflict detection after a refresh.
     original = {...original, updated: recovery.updated};
-    notify("已恢复此标签页中未保存的文字。");
+    if (!dirty()) updateDraft();
   }
   byId("delete-note").hidden = !note;
   setView(narrow.matches ? "write" : "split");
   editStatus();
-  updateDraft();
 }
 function editStatus() {
   const changed = active !== "new" && find(active)?.updated !== original.updated;
-  byId("duplicate").hidden = !changed;
-  byId("save").disabled = busy || changed;
-  byId("delete-note").disabled = busy || changed;
+  const needsCopy = changed || (conflict && dirty());
+  byId("duplicate").hidden = !needsCopy;
+  byId("save").disabled = busy || needsCopy;
+  byId("delete-note").disabled = busy || needsCopy;
   byId("length").textContent = source.value.length + " / 50000";
-  byId("saved").textContent = changed ? "原笔记已更新或删除" : dirty() ? "未保存"
-    : original.updated ? dates.format(original.updated) + " 已保存" : "";
+  const draftState = !signedIn ? "尚未暂存" : !byId("draft-alert").hidden
+    ? "草稿未同步" : pending !== undefined ? "正在同步草稿…" : "云端草稿已同步";
+  byId("saved").textContent = changed ? "原笔记已更新或删除" : dirty() ? draftState
+    : original.updated ? dates.format(original.updated) + (signedIn ? " 已保存" : " 已暂存本页") : "";
 }
 function render() {
   clearTimeout(previewTimer);
@@ -122,8 +199,8 @@ function setView(view) {
   render();
 }
 function update() {
-  editStatus();
   updateDraft();
+  editStatus();
   clearTimeout(previewTimer);
   previewTimer = setTimeout(render, 180);
 }
@@ -143,7 +220,7 @@ async function save(copy = false) {
   busy = true;
   notify();
   editStatus();
-  byId("saved").textContent = "正在保存…";
+  byId("saved").textContent = signedIn ? "正在保存…" : "正在暂存…";
   try {
     const {id} = await mutate("note", data);
     // The user can keep typing during an upload.
@@ -254,7 +331,19 @@ function refresh() {
     open(find(active) ? active : "wrong");
   } else editStatus();
 }
-byId("storage").textContent = signedIn ? "已登录 · 保存至个人账号" : "访客 · 仅保存在当前浏览器";
+byId("storage").textContent = signedIn ? "已登录 · 草稿自动同步到云端" : "访客仅可试写，刷新或离开后清空。";
+if (!signedIn) {
+  const login = node("a", "登录后可保存");
+  login.href = location.hostname === "zoranges.github.io"
+    ? "https://zoranges.xyz/bank.html?mode=practice#account"
+    : "./bank.html?mode=practice#account";
+  byId("storage").append(login);
+  byId("save").textContent = "暂存本页";
+}
+byId("draft-retry").onclick = () => {
+  if (conflict || !active) return location.reload();
+  retryDraft();
+};
 byId("retry").onclick = () => retryRecord();
 byId("new-note").onclick = () => {
   selectBook("new");
@@ -280,11 +369,29 @@ document.addEventListener("keydown", event => {
   }
 });
 
-let draft;
-try { draft = JSON.parse(sessionStorage.getItem(draftKey)); } catch { /* No recovery copy */ }
-const book = new URLSearchParams(location.search).get("book");
-const initial = book === "new" || Object.hasOwn(shelves, book) || find(book) ? book : learning.notes[0]?.id ?? "wrong";
-if (draft && (draft.id === "new" || find(draft.id) || draft.updated)) open(draft.id, draft);
-else open(initial);
-refresh();
-subscribe(refresh);
+async function init() {
+  const aside = document.querySelector(".nb-layout aside");
+  aside.inert = true;
+  if (signedIn) {
+    try {
+      byId("loading-draft").hidden = false;
+      const result = await readCloud(draftKey);
+      draftVersion = result.version;
+      backup = result.value;
+    } catch (error) {
+      draftProblem("无法读取云端草稿。" + error.message);
+      return;
+    } finally {
+      byId("loading-draft").hidden = true;
+    }
+  }
+  const book = new URLSearchParams(location.search).get("book");
+  const initial = book === "new" || Object.hasOwn(shelves, book) || find(book) ? book : learning.notes[0]?.id ?? "wrong";
+  if (backup && (backup.id === "new" || find(backup.id) || backup.updated)) open(backup.id, backup);
+  else open(initial);
+  aside.inert = false;
+  refresh();
+  subscribe(refresh);
+}
+
+init();

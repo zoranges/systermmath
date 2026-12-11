@@ -11,6 +11,7 @@ from contextlib import closing
 from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlsplit
 
+import cloud
 import learning
 
 TTL = 7 * 86400
@@ -30,6 +31,9 @@ class Accounts:
         self.lock = threading.Lock()
         self.workers = threading.BoundedSemaphore(3)
         with closing(sqlite3.connect(path)) as db:
+            # Let readers browse notes while ink saves commit in parallel.
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA foreign_keys=ON")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS users(
                     id TEXT PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE NOT NULL,
@@ -42,6 +46,12 @@ class Accounts:
                 CREATE INDEX IF NOT EXISTS expiry ON sessions(expires);
             """)
             learning.initialize(db)
+            cloud.initialize(db)
+            db.executescript("""
+                CREATE INDEX IF NOT EXISTS session_owner ON sessions(user_id);
+                CREATE INDEX IF NOT EXISTS notes_by_update ON learning_notes(user_id, updated DESC, id);
+                CREATE INDEX IF NOT EXISTS comments_by_update ON learning_comments(user_id, updated DESC, id);
+            """)
 
     def allow(self, key, limit):
         now = time.monotonic()
@@ -58,22 +68,33 @@ class Accounts:
             return True
 
     def handle(self, request):
+        # Release the SQLite connection (and any WAL handles) before sending
+        # the response, even if the client reads the document slowly.
+        status, payload, token = self._dispatch(request)
+        body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+        request.send_response(status)
+        request.send_header("Content-Type", "application/json; charset=utf-8")
+        request.send_header("Content-Length", str(len(body)))
+        if token is not None:
+            age = TTL if token else 0
+            request.send_header("Set-Cookie",
+                f"{COOKIE}={token}; Path=/; Max-Age={age}; Secure; HttpOnly; SameSite=Lax")
+        request.end_headers()
+        try:
+            request.wfile.write(body)
+        except ConnectionError:
+            # Navigation can close a pending request after its commit.
+            request.close_connection = True
+
+    def _dispatch(self, request):
         route = urlsplit(request.path).path
         is_learning = route == "/api/learning"
+        is_cloud = route == "/api/cloud"
 
         def reply(status, user=None, error=None, token=None, payload=None):
             if payload is None:
                 payload = {"error": error} if error else {"user": user}
-            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
-            request.send_response(status)
-            request.send_header("Content-Type", "application/json; charset=utf-8")
-            request.send_header("Content-Length", str(len(body)))
-            if token is not None:
-                age = TTL if token else 0
-                request.send_header("Set-Cookie",
-                    f"{COOKIE}={token}; Path=/; Max-Age={age}; Secure; HttpOnly; SameSite=Lax")
-            request.end_headers()
-            request.wfile.write(body)
+            return status, payload, token
 
         peer = request.client_address[0]
         if self.origin.startswith("https://"):
@@ -89,14 +110,19 @@ class Accounts:
         key = hashlib.sha256(old.encode()).digest()
         now = int(time.time())
         try:
-            with closing(sqlite3.connect(self.path)) as db:
+            with closing(sqlite3.connect(self.path, timeout=10)) as db:
+                db.execute("PRAGMA foreign_keys=ON")
                 if request.command == "GET" and is_learning:
-                    return reply(200, payload=learning.handle(db, key, None, request.directory))
+                    # Practice and review never render notebook bodies.
+                    include_notes = urlsplit(request.path).query != "view=questions"
+                    return reply(200, payload=learning.handle(db, key, None, request.directory,
+                                                              include_notes=include_notes))
                 if request.command == "GET" and route == "/api/session":
                     row = db.execute("""SELECT id, name FROM users JOIN sessions ON id=user_id
                                         WHERE token=? AND expires>?""", (key, now)).fetchone()
                     return reply(200, dict(zip(("id", "name"), row)) if row else None)
-                if request.command != "POST" or route not in ("/api/login", "/api/register", "/api/logout", "/api/learning"):
+                if request.command != "POST" or route not in (
+                        "/api/login", "/api/register", "/api/logout", "/api/learning", "/api/cloud"):
                     return reply(404, error="接口不存在")
                 if (request.headers.get("Origin") != self.origin or
                         request.headers.get_content_type() != "application/json"):
@@ -104,13 +130,26 @@ class Accounts:
                 try:
                     size = int(request.headers.get("Content-Length", "0"))
                     limit = learning.MAX_REQUEST_BYTES if is_learning else 4096
+                    if is_cloud:
+                        limit = cloud.MAX_REQUEST_BYTES
+                        if size > limit:
+                            return reply(413, error="单份云端文档不能超过 16 MiB")
+                        # Reject unauthenticated uploads before reading a potentially large body.
+                        # Recheck in the transaction after the request body has arrived.
+                        cloud.session_user(db, key)
                     if not 0 < size <= limit:
                         raise ValueError
-                    data = json.loads(request.rfile.read(size))
+                    raw = request.rfile.read(size)
+                    if len(raw) != size:
+                        raise ValueError
+                    data = json.loads(raw)
+                    del raw
                     if not isinstance(data, dict):
                         raise ValueError
                 except (ValueError, RecursionError):
                     return reply(400, error="请求格式错误")
+                if is_cloud:
+                    return reply(200, payload=cloud.handle(db, key, data))
                 if is_learning:
                     return reply(200, payload=learning.handle(db, key, data, request.directory))
                 if route == "/api/logout":
@@ -151,10 +190,10 @@ class Accounts:
                     db.execute("INSERT INTO sessions VALUES (?,?,?)",
                                (hashlib.sha256(token.encode()).digest(), uid, now + TTL))
                 return reply(200, {"id": uid, "name": name}, token=token)
-        except learning.LearningError as exc:
+        except (learning.LearningError, cloud.CloudError) as exc:
             return reply(exc.status, error=str(exc))
         except sqlite3.IntegrityError:
-            if is_learning:
+            if is_learning or is_cloud:
                 return reply(409, error="数据冲突，请刷新后重试")
             return reply(409, error="该用户名已被使用")
         except sqlite3.Error:

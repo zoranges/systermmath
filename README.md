@@ -12,9 +12,16 @@ Click or tap anywhere on the animated cover to start practicing. Select **数海
 
 ## Accounts
 
-Use **登录 / 注册** in the bank header. Registration signs in immediately. A session lasts seven days or until sign-out. Signed-in accounts sync new practice rounds, status labels, collections, private comments and notebooks through the server. Guest activity, handwriting and draft sheets stay in the current browser. Older local answers are preserved but have no timestamps and cannot be reconstructed into practice rounds. Account separation in the interface does not encrypt device storage. The static Pages mirror links to the HTTPS bank for accounts.
+Use **登录 / 注册** in the bank header. Registration signs in immediately. A session lasts seven days or until sign-out. The browser keeps an opaque HttpOnly session cookie. The site writes no learning records to localStorage, sessionStorage or IndexedDB. Guest activity lives in the current page and disappears on reload or navigation. The static Pages mirror links to the HTTPS bank for accounts.
 
 For local account testing, run `python server.py` from the project root and open `http://127.0.0.1:5010/bank.html`. The default local account directory is `.bank-state/`. For the hosted service install `deploy/accounts.conf` as a systemd drop-in for `systermmath.service` alongside the existing Caddy configuration. The API requires the loopback HTTPS proxy and the configured origin. Back up `/var/lib/systermmath/accounts.sqlite3` separately using SQLite backup. Keep this directory outside web roots and releases.
+
+## Cloud storage and migration
+
+* Signed-in users store attempts, status, collections, comments, notebooks, unfinished notes, review lists, ink and per-question draft sheets in the server database. Personal API responses use `Cache-Control: no-store`. Practice and review skip the notebook bodies.
+* The next signed-in visit to each original browser and origin uploads its account-scoped legacy records. The migration checks the uploaded content and rechecks the source before removing each local record. Old answers without timestamps remain visible without adding artificial practice rounds. Unclaimed visitor records require confirmation through **我的账号 → 导入这台设备的旧访客记录**.
+* Concurrent edits use version checks. Open **我的账号 → 查看云端副本** to recover conflicting drawings or an older imported draft. Wait for sync before closing a tab. Unsynced edits have no offline copy on disk.
+* Cloud documents support up to 16 MiB each and 256 MiB combined per account, counted before compression. SQLite uses WAL. Use the SQLite backup API to capture a consistent online snapshot.
 
 ## Learning and review
 
@@ -22,7 +29,7 @@ For local account testing, run `python server.py` from the project root and open
 * Select an option to grade it immediately. Change it to update the answer. For written and fill-in questions, compare your work to the solution and self-grade. Five seconds after each answer the status changes to **熟悉** or **不会**. A manual selection, including **有待记忆**, cancels that pending change.
 * Attempts within 12 hours of the first answer in a round replace its result. At the boundary a new round begins. Mastery is the weighted percent correct across rounds with weights 1 through n, newest last. Manual status and collections never change the score.
 * **复习** filters by mastery, status, collection, last result, year, topic or question type. The selected order is fixed for that review and previous answers are hidden until you answer.
-* Run `python -B -m unittest test_accounts test_learning` against temporary databases for API tests.
+* Run `python -B -m unittest test_accounts test_learning test_cloud` against temporary databases for API tests.
 
 ## Run the website
 

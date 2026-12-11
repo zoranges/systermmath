@@ -1,7 +1,7 @@
-import { scoped } from "./account.js";
+import { readCloud, signedIn } from "./cloud.js";
 import { questionTools } from "./question-tools.js";
 import { openDraft } from "./draft.js";
-import { completeQuestion, onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
+import { onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
 
 const byId = id => document.getElementById(id);
 const collection = byId("collection");
@@ -82,7 +82,7 @@ function selectList(id) {
   show(Math.max(position, 0));
 }
 
-function startReview(id) {
+async function startReview(id) {
   mode = "review";
   document.querySelector(".switch").hidden = true;
   collection.hidden = true;
@@ -92,11 +92,19 @@ function startReview(id) {
   byId("exit").href = "./review.html";
 
   let ids;
-  try {
-    const filter = sessionStorage.getItem(scoped("math-review-url"));
-    if (filter?.startsWith("?")) byId("exit").href += filter;
-    ids = JSON.parse(sessionStorage.getItem(scoped("math-review-list")));
-  } catch { /* Direct question links still work without storage. */ }
+  if (signedIn) {
+    const {value} = await readCloud("review");
+    if (value?.filter?.startsWith("?")) byId("exit").href += value.filter;
+    ids = value?.ids;
+  } else {
+    const params = new URLSearchParams(location.search);
+    const keys = ["year","kind","topic"].filter(key => params.has(key));
+    ids = bank.questions.filter(q => keys.every(key => String(q[key]) === params.get(key)))
+      .sort((a,b) => b.year - a.year || a.number - b.number).map(q => q.id);
+    const query = new URLSearchParams({filter: "all"});
+    for (const key of keys) query.set(key, params.get(key));
+    byId("exit").href += "?" + query;
+  }
   const lookup = new Map(bank.questions.map(q => [q.id, q]));
   if (Array.isArray(ids)) {
     list = [...new Set(ids)].map(key => lookup.get(key)).filter(Boolean);
@@ -188,7 +196,6 @@ function renderOptions(choice) {
     const attempt = { option, correct: choice.answers.includes(option) };
     displayed.set(id, attempt);
     attempts.set(id, attempt);
-    completeQuestion(id);
     writeAttempt(id, attempt);
     updateGrade();
   };
@@ -215,7 +222,8 @@ async function show(index) {
   updateGrade = null;
   const { year, number, id, kind, topic } = current;
   const url = new URL(location.href);
-  url.search = new URLSearchParams(mode === "review" ? { review: "1", q: id } : { [mode]: collection.value, id });
+  if (mode === "review") url.searchParams.set("q", id);
+  else url.search = new URLSearchParams({ [mode]: collection.value, id });
   history.replaceState(null, "", url);
   if (mode !== "review") {
     byId("exit").href = "./bank.html?mode=browse&" + (mode === "year" ? "year=" + year : "scope=" + topic);
@@ -299,7 +307,7 @@ async function start() {
     const params = new URLSearchParams(location.search);
     const id = params.get("q") || params.get("id");
     if (params.get("review") === "1") {
-      startReview(id);
+      await startReview(id);
     } else {
       const initial = topics.has(params.get("topic")) ? "topic" : "year";
       const target = bank.questions.find(q => q.id === id);

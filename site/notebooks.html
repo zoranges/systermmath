@@ -33,6 +33,10 @@
       <div id="failure" role="alert" hidden>
         <span></span><button id="retry">重试</button>
       </div>
+      <p id="loading-draft" class="nb-muted" role="status" hidden>正在读取云端草稿…</p>
+      <div id="draft-alert" role="alert" hidden>
+        <span></span><button id="draft-retry">重试</button>
+      </div>
       <p id="message" role="status"></p>
       <div id="collection" hidden>
         <div class="nb-row">
@@ -43,7 +47,7 @@
       </div>
       <div id="editor" hidden>
         <div class="nb-row">
-          <input id="title" aria-label="笔记本名称" placeholder="笔记本名称" maxlength="60" required>
+          <input autocomplete="off" id="title" aria-label="笔记本名称" placeholder="笔记本名称" maxlength="60" required>
           <button id="delete-note" class="danger">删除</button>
           <button id="save" class="accent">保存</button>
         </div>
@@ -57,7 +61,7 @@
           <button id="duplicate" hidden>保存为副本</button>
         </div>
         <div id="panes">
-          <textarea id="source" aria-label="笔记正文" maxlength="50000" spellcheck="false" placeholder="使用 Markdown 记笔记，输入 $x^2$ 插入公式"></textarea>
+          <textarea autocomplete="off" id="source" aria-label="笔记正文" maxlength="50000" spellcheck="false" placeholder="使用 Markdown 记笔记，输入 $x^2$ 插入公式"></textarea>
           <article id="preview" aria-label="笔记预览"></article>
         </div>
         <div class="nb-row nb-footer">

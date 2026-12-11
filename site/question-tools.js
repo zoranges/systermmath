@@ -1,6 +1,5 @@
 import { learning, subscribe, now, statusOf, statuses, books, mastery, mutate,
   recordAnswer, retryRecord, failure } from "./learning.js";
-import { completeQuestion } from "./progress.js";
 
 function tag(name, text, cls) {
   const el = document.createElement(name);
@@ -81,7 +80,6 @@ class QuestionTools extends HTMLElement {
       grade.append(tag("span", "本次自评"));
       for (const correct of [true, false]) {
         grade.append(button(correct ? "做对了" : "做错了", () => {
-          completeQuestion(this.qid);
           recordAnswer(this.qid, {correct});
         }));
       }
@@ -162,6 +160,7 @@ class QuestionTools extends HTMLElement {
     this.editor = tag("div", undefined, "qt-editor");
     this.thread = tag("div");
     this.input = tag("textarea");
+    this.input.autocomplete = "off";
     this.input.rows = 3;
     this.input.maxLength = 2000;
     this.input.placeholder = "写下思路或疑问，仅自己可见";

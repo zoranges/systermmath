@@ -1953,3 +1953,24 @@ body { background: #f3f6f8; }
   .ink-width input[type="range"] { width: 3.4rem; }
   .ink-width-label { display: none; }
 }
+
+/* Cloud save feedback, shared by the bank and study views. */
+#ink-sync, #cloud-notice {
+  position: fixed;
+  z-index: 901;
+  bottom: 1.5rem;
+  right: 5rem;
+  max-width: min(30rem, calc(100vw - 6rem));
+  color: #205065;
+  background: #f7fcffec;
+  border: 1px solid #ccdde4;
+  border-radius: .65rem;
+  padding: .4rem .75rem;
+  font: .8rem/1.6 var(--sans);
+}
+#cloud-notice { top: .8rem; bottom: auto; right: 1rem; }
+#ink-sync button, #saved button, #cloud-notice button {
+  background: none; border: 0; color: var(--accent); font-weight: 600;
+  font-size: .82rem; padding: .25rem .5rem; min-height: 0;
+}
+@media print { #ink-sync, #cloud-notice { display: none; } }

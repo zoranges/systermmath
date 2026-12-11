@@ -1,11 +1,8 @@
-import { scoped } from "./account.js";
+import { drawingSync } from "./drawing-sync.js";
 "use strict";
 
 // 压感手写叠加层：使用 Pointer Events 采集真实笔压，
 // 对鼠标/触摸则用速度模拟压感，绘制可变宽度笔触。
-
-const STORAGE_KEY = scoped("math-i-ink-v1");
-const MAX_STORED_STROKES = 600;
 
 // 笔型：minW/maxW 是压力映射到宽度的区间（0..1 压力 → minW..maxW 倍 baseWidth），
 // widthFactor 为基础缩放，taper 为起收笔渐尖比例，texture 为颗粒感强度。
@@ -72,6 +69,7 @@ export function createInkOverlay() {
   let color = COLORS[0];
   let baseWidth = 3;
   let strokes = [];
+  let ready = false;
   let current = null;
   let pointerType = "mouse";
 
@@ -242,7 +240,10 @@ export function createInkOverlay() {
     else hide();
   });
 
-  document.body.append(toggle, host);
+  const status = document.createElement("div");
+  status.id = "ink-sync";
+  status.hidden = true;
+  document.body.append(toggle, host, status);
 
   // ---- 尺寸 ----
   function resize() {
@@ -423,6 +424,7 @@ export function createInkOverlay() {
   }
 
   function onDown(e) {
+    if (!ready) return;
     if (e.button !== undefined && e.button !== 0) return;
     const pt = e.pointerType || "mouse";
     activePointers.add(e.pointerId);
@@ -539,7 +541,7 @@ export function createInkOverlay() {
     if (current && current.points.length > 0) {
       drawStroke(cctx, current);
       strokes.push(current);
-      persist();
+      sync.changed();
     }
     current = null;
     activePointerId = null;
@@ -562,63 +564,70 @@ export function createInkOverlay() {
 
   // ---- 操作 ----
   function undo() {
+    finish();
     strokes.pop();
     redrawAll();
-    persist();
+    sync.changed();
   }
 
   function clearAll() {
-    strokes = [];
+    finish();
+    strokes.length = 0;
     redrawAll();
-    persist();
+    sync.changed();
   }
 
-  // ---- 持久化 ----
-  function persist() {
-    try {
-      const data = strokes.slice(-MAX_STORED_STROKES).map((s) => ({
-        pen: s.pen,
-        color: s.color,
-        baseWidth: s.baseWidth,
-        points: s.points.map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.w * 10) / 10]),
+  function finish() {
+    if (activePointerId !== null) onUp({pointerId: activePointerId});
+  }
+
+  const sync = drawingSync({
+    status, finish, visible: () => !host.hidden,
+    encode(lines) {
+      return lines.map(s => ({
+        pen: s.pen, color: s.color, baseWidth: s.baseWidth,
+        points: s.points.map(p => [Math.round(p.x), Math.round(p.y), Math.round(p.w * 10) / 10]),
       }));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      /* storage unavailable */
-    }
-  }
-
-  function restore() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      if (Array.isArray(data)) {
-        strokes = data
-          .filter((s) => s && Array.isArray(s.points))
-          .map((s) => ({
-            pen: PENS[s.pen] ? s.pen : "pen",
-            color: s.color || COLORS[0],
-            baseWidth: s.baseWidth || 3,
-            points: s.points.map((p) => ({ x: p[0], y: p[1], w: p[2] })),
-          }));
-      }
-    } catch {
-      strokes = [];
-    }
-  }
+    },
+    decode(data) {
+      if (data === null) return [];
+      if (!Array.isArray(data)) throw new Error("批注数据无法读取");
+      return data.map(s => ({
+        pen: Object.hasOwn(PENS, s.pen) ? s.pen : "pen",
+        color: s.color || COLORS[0],
+        baseWidth: s.baseWidth || 3,
+        points: s.points.map(p => {
+          if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite) || p[2] < 0) {
+            throw new Error("批注数据无法读取");
+          }
+          return {x: p[0], y: p[1], w: p[2]};
+        }),
+      }));
+    },
+    activate(value) {
+      ready = Boolean(value);
+      undoBtn.disabled = clearBtn.disabled = !ready;
+      strokes = value || [];
+      if (!host.hidden) redrawAll();
+    },
+  });
 
   // ---- 显隐 ----
   function show() {
+    status.hidden = false;
     host.hidden = false;
     host.setAttribute("aria-hidden", "false");
     toggle.classList.add("is-active");
     toggle.setAttribute("aria-pressed", "true");
     document.body.style.overflow = "hidden";
     resize();
+    sync.open("ink");
   }
 
   function hide() {
+    sync.flushAll().then(() => {
+      if (host.hidden && !status.querySelector("button")) status.hidden = true;
+    }).catch(() => { status.hidden = false; });
     host.hidden = true;
     host.setAttribute("aria-hidden", "true");
     toggle.classList.remove("is-active");
@@ -629,8 +638,6 @@ export function createInkOverlay() {
   window.addEventListener("resize", () => {
     if (!host.hidden) resize();
   });
-
-  restore();
 
   return { show, hide, toggle: () => (host.hidden ? show() : hide()) };
 }

@@ -1,4 +1,4 @@
-import { scoped } from "./account.js";
+import { readCloud, writeCloud } from "./cloud.js";
 import { learning, signedIn, statusOf, statuses, books, mastery, now, subscribe, failure, retryRecord } from "./learning.js";
 
 const byId = id => document.getElementById(id);
@@ -8,7 +8,7 @@ const params = new URLSearchParams(location.search);
 const filters = ["mastery", "topic", "year", "kind", "sort"].map(byId);
 const topics = new Map();
 const buttons = new Map();
-let group = Object.hasOwn(categories, params.get("filter")) ? params.get("filter") : "done";
+let group = Object.hasOwn(categories, params.get("filter")) ? params.get("filter") : signedIn ? "done" : "all";
 let questions, matches;
 let limit = 30;
 let timer;
@@ -28,14 +28,29 @@ function saveFilters() {
   render();
 }
 
-function start(qid) {
-  if (!matches.length) return;
+let launching = false;
+async function start(qid) {
+  if (launching || !matches.length) return;
+  launching = true;
+  byId("start").disabled = true;
   try {
-    sessionStorage.setItem(scoped("math-review-list"), JSON.stringify(matches.map(q => q.id)));
-    sessionStorage.setItem(scoped("math-review-url"), location.search);
-    location.assign("./study.html?review=1&q=" + encodeURIComponent(qid || matches[0].id));
-  } catch {
-    byId("failure").textContent = "无法保存复习顺序，请允许使用浏览器存储。";
+    const ids = matches.map(q => q.id);
+    const params = new URLSearchParams({review: "1", q: qid || ids[0]});
+    if (signedIn) {
+      const value = {ids, filter: location.search};
+      const {version} = await readCloud("review");
+      await writeCloud("review", value, version);
+    } else {
+      // Public filters reproduce a guest's list without storing question history.
+      for (const name of ["year","kind","topic"]) {
+        if (byId(name).value) params.set(name, byId(name).value);
+      }
+    }
+    location.assign("./study.html?" + params);
+  } catch (error) {
+    byId("failure").textContent = error.message || "云端复习题单未保存，请重试";
+    byId("start").disabled = false;
+    launching = false;
   }
 }
 
@@ -131,7 +146,7 @@ async function init() {
   const response = await fetch("./index.json");
   const bank = await response.json();
   questions = bank.questions;
-  byId("storage").textContent = signedIn ? "账号记录" : "访客记录 · 仅本机保存";
+  byId("storage").textContent = signedIn ? "账号记录" : "访客模式 · 登录后保存记录";
   for (const subject of bank.subjects) {
     const group = node("optgroup");
     group.label = subject.label;
@@ -158,7 +173,7 @@ async function init() {
   }
   byId("reset").onclick = () => {
     for (const el of filters) el.selectedIndex = 0;
-    group = "done";
+    group = signedIn ? "done" : "all";
     saveFilters();
   };
   byId("more").onclick = () => { limit += 30; list(); };

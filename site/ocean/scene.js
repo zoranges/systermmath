@@ -11,9 +11,7 @@ const image = get('water-surface');
 const motion = get('motion');
 const preference = matchMedia('(prefers-reduced-motion: reduce)');
 const school = createSchool(canvas);
-const pauseKey = 'math-i-shore-paused-v1';
 let choice = null;
-try { choice = localStorage.getItem(pauseKey); } catch { /* Session-only setting. */ }
 let paused = choice === null ? preference.matches : choice === '1';
 const count = 10;
 let elapsed = 0, lastFrame = null, frame = 0;
@@ -65,7 +63,6 @@ function setPaused(value) {
 motion.addEventListener('click', () => {
   choice = paused ? '0' : '1';
   setPaused(!paused);
-  try { localStorage.setItem(pauseKey, choice); } catch { /* The control still works without storage. */ }
 });
 preference.addEventListener('change', () => { if (choice === null) setPaused(preference.matches); });
 setPaused(paused);

@@ -40,14 +40,8 @@ export function createDeviceGravity({onChange, onStatus}) {
     {event: 'deviceorientation', api: window.DeviceOrientationEvent, read: orientation},
     {event: 'devicemotion', api: window.DeviceMotionEvent, read: motion}
   ].filter(source => source.api);
-  // Safari can retain an origin's grant while navigating from the bank back
-  // to the ocean. Try the already-granted listener without another prompt.
-  const grantKey = 'math-ocean-sensor-grants';
-  let previous = [];
-  try { previous = (window.sessionStorage.getItem(grantKey) || '').split(','); } catch { /* Private browsing. */ }
   for (const source of sources) {
     source.allowed = typeof source.api.requestPermission !== 'function';
-    source.remembered = !source.allowed && previous.includes(source.event);
   }
   // WebKit on iOS passes CoreMotion's downhill gravity straight through.
   // In the W3C accelerationIncludingGravity convention a stationary,
@@ -105,7 +99,7 @@ export function createDeviceGravity({onChange, onStatus}) {
   }
 
   function start() {
-    const enabled = sources.filter(source => source.allowed || source.remembered);
+    const enabled = sources.filter(source => source.allowed);
     if (disposed || document.hidden || listening || status === 'requesting' || !enabled.length) return;
     for (const source of enabled) window.addEventListener(source.event, source.read);
     listening = true;
@@ -121,16 +115,11 @@ export function createDeviceGravity({onChange, onStatus}) {
     // Ask again on a manual retry, including when a previous grant yielded no data.
     await Promise.all(sources.filter(source => typeof source.api.requestPermission === 'function').map(async source => {
       source.asked = true;
-      source.remembered = false;
       try { source.allowed = await source.api.requestPermission() === 'granted'; }
       catch { source.allowed = false; }
     }));
     if (disposed) return status;
-    try {
-      const granted = sources.filter(source => source.asked && source.allowed).map(source => source.event);
-      window.sessionStorage.setItem(grantKey, granted.join(','));
-    } catch { /* The browser still enforces its own permission. */ }
-    if (sources.some(source => source.allowed || source.remembered)) {
+    if (sources.some(source => source.allowed)) {
       setStatus('listening');
       start();
     }
@@ -157,7 +146,7 @@ export function createDeviceGravity({onChange, onStatus}) {
     window.addEventListener('pageshow', start, options);
     window.screen.orientation?.addEventListener('change', publish, options);
     window.addEventListener('orientationchange', publish, options);
-    if (sources.some(source => source.allowed || source.remembered)) {
+    if (sources.some(source => source.allowed)) {
       setStatus('listening');
       start();
     } else setStatus('permission');

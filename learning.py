@@ -6,6 +6,8 @@ import time
 from functools import lru_cache
 from pathlib import Path
 
+import cloud
+
 WINDOW_MS = 12 * 60 * 60 * 1000
 STATUS_DELAY_MS = 5000
 MAX_REQUEST_BYTES = 640 * 1024
@@ -19,6 +21,11 @@ class LearningError(Exception):
 
 def initialize(db):
     db.executescript("""
+        CREATE TABLE IF NOT EXISTS learning_imports (
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            archive TEXT NOT NULL, imported INTEGER NOT NULL,
+            PRIMARY KEY (user_id, archive)
+        );
         CREATE TABLE IF NOT EXISTS learning_questions (
             user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             qid TEXT NOT NULL,
@@ -237,7 +244,91 @@ def _change_question(db, uid, data, now, catalog):
     return _questions(db, uid, now, qid)[qid]
 
 
-def handle(db, key, data, directory):
+def _merge_rounds(db, uid, qid, rows, answers, now):
+    """Fold old visitor attempts into the same fixed 12-hour windows."""
+    if not isinstance(rows, list) or len(rows) > 20000:
+        raise LearningError("访客练习记录格式无效")
+    if not rows:
+        return
+    attempts = []
+    for item in rows:
+        if not isinstance(item, dict):
+            raise LearningError("访客练习记录格式无效")
+        start, updated = item.get("start"), item.get("updated")
+        if (type(start) is not int or type(updated) is not int or
+                not 0 < start <= updated <= now + 300_000 or updated - start >= WINDOW_MS):
+            raise LearningError("访客练习时间无效")
+        option, correct = item.get("option"), item.get("correct")
+        if answers is not None and option in ("A", "B", "C", "D"):
+            correct = option in answers
+        elif answers is not None or option is not None or type(correct) is not bool:
+            raise LearningError("访客答案无效")
+        attempts.append((start, updated, correct, option))
+    existing = db.execute("""SELECT start,updated,correct,option FROM learning_history
+                              WHERE user_id=? AND qid=?""", (uid, qid))
+    attempts.extend(existing)
+    merged = []
+    for row in sorted(attempts, key=lambda r: r[0]):
+        if not merged or row[0] - merged[-1][0] >= WINDOW_MS:
+            merged.append(row)
+        elif row[1] >= merged[-1][1]:
+            if row[1] - merged[-1][0] >= WINDOW_MS:
+                merged.append((row[1], *row[1:]))
+            else:
+                merged[-1] = (merged[-1][0], *row[1:])
+    db.execute("DELETE FROM learning_history WHERE user_id=? AND qid=?", (uid, qid))
+    db.executemany("INSERT INTO learning_history VALUES (?,?,?,?,?,?)",
+                   ((uid, qid, *row) for row in merged))
+
+
+def _import_guest(db, uid, key, now, catalog):
+    """An explicitly claimed visitor archive can be imported once per account."""
+    if not isinstance(key, str) or not re.fullmatch("archive:[a-f0-9]{64}", key):
+        raise LearningError("访客副本编号无效")
+    if db.execute("SELECT 1 FROM learning_imports WHERE user_id=? AND archive=?", (uid, key)).fetchone():
+        return
+    archive = cloud.read_value(db, uid, key)
+    if (not isinstance(archive, dict) or archive.get("source") != "guest"
+            or archive.get("key") != "learning" or not isinstance(archive.get("value"), dict)):
+        raise LearningError("未找到访客副本")
+    data = archive["value"]
+    notes, questions = data.get("notes"), data.get("questions")
+    if not isinstance(notes, list) or not isinstance(questions, dict):
+        raise LearningError("访客数据无效")
+    known = {(n["title"], n["text"]) for n in _notes(db, uid)}
+    for note in notes:
+        if not isinstance(note, dict):
+            raise LearningError("访客笔记无效")
+        title = _text(note.get("title"), 60, "标题").strip()
+        text = _text(note.get("text"), 50000, "笔记", allow_blank=True)
+        if (title, text) not in known:
+            _change_note(db, uid, dict(action="note", title=title, text=text), now)
+            known.add((title, text))
+
+    for qid, q in questions.items():
+        if qid not in catalog or not isinstance(q, dict) or not isinstance(q.get("comments"), list):
+            raise LearningError("访客题目数据无效")
+        status = q.get("status")
+        if status not in ("known", "unknown", "memory", None):
+            raise LearningError("访客题目标记无效")
+        rows = q.get("history")
+        db.execute("INSERT OR IGNORE INTO learning_questions (user_id,qid) VALUES (?,?)", (uid, qid))
+        _merge_rounds(db, uid, qid, rows, catalog[qid], now)
+        if rows and q.get("pendingUntil"):
+            option = rows[-1].get("option")
+            correct = option in catalog[qid] if option else rows[-1]["correct"]
+            status = "known" if correct else "unknown"
+        db.execute("""UPDATE learning_questions SET wrong=MAX(wrong,?), research=MAX(research,?),
+                   status=COALESCE(status,?) WHERE user_id=? AND qid=?""",
+                   (int(bool(q.get("wrong"))), int(bool(q.get("research"))), status, uid, qid))
+        for comment in reversed(q["comments"]):
+            if not isinstance(comment, dict):
+                raise LearningError("访客评论无效")
+            _change_comment(db, uid, qid, dict(action="comment", text=comment.get("text")), now)
+    db.execute("INSERT INTO learning_imports VALUES (?,?,?)", (uid, key, now))
+
+
+def handle(db, key, data, directory, *, include_notes=True):
     """Read a consistent snapshot or apply one serialized change for this session."""
     db.execute("PRAGMA foreign_keys=ON")
     with db:
@@ -249,7 +340,10 @@ def handle(db, key, data, directory):
             raise LearningError("请登录后重试", 401)
         uid = session[0]
         if data is None:
-            return dict(userId=uid, questions=_questions(db, uid, now), notes=_notes(db, uid), now=now)
+            snapshot = dict(userId=uid, questions=_questions(db, uid, now), now=now)
+            if include_notes:
+                snapshot["notes"] = _notes(db, uid)
+            return snapshot
         if uid != data.get("userId"):
             raise LearningError("登录账号已变更，请刷新页面", 409)
         action = data.get("action")
@@ -265,4 +359,7 @@ def handle(db, key, data, directory):
             catalog = _catalog(site)
         except (OSError, ValueError):
             raise LearningError("暂时不能读取题库，请稍后重试", 503)
+        if action == "importGuest":
+            _import_guest(db, uid, data.get("archive"), now, catalog)
+            return dict(imported=data["archive"], now=now)
         return dict(question=_change_question(db, uid, data, now, catalog), now=now)

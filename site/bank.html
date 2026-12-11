@@ -7,14 +7,14 @@
   <meta name="theme-color" content="#ffffff">
   <title>数海漫游 · 考研数学一历年真题库</title>
   <link rel="stylesheet" href="./assets/katex/katex.min.css">
-  <link rel="stylesheet" href="./styles.css?v=crest">
-  <link rel="stylesheet" href="./account.css?v=glass">
+  <link rel="stylesheet" href="./styles.css?v=cloud">
+  <link rel="stylesheet" href="./account.css?v=cloud">
   <link rel="stylesheet" href="./choice.css">
   <link rel="stylesheet" href="./question-tools.css">
   <script type="module" src="./account-art.js?v=glass"></script>
   <script type="module" src="./tides.js?v=crest"></script>
-  <script type="module" src="./app.js?v=learning"></script>
-  <script type="module" src="./ink.js"></script>
+  <script type="module" src="./app.js?v=cloud"></script>
+  <script type="module" src="./ink.js?v=cloud"></script>
 </head>
 <body>
   <a class="skip-link" href="#browse">跳到主要内容</a>
@@ -59,7 +59,8 @@
             <label>密码<input name="password" required type="password" autocomplete="current-password" minlength="7" placeholder="至少 7 个字符"></label>
             <label hidden>确认密码<input name="confirmation" required disabled type="password" autocomplete="new-password" placeholder="再次输入密码"></label>
           </fieldset>
-          <p class="account-note">登录后同步练习记录、笔记和收藏。<span>草稿和访客记录仅保存在本机。</span></p>
+          <p class="account-note">登录后，答题记录、笔记和手写草稿保存在云端。<span>访客内容仅在当前页面有效。</span></p>
+          <div id="cloud-tools" hidden></div>
           <p id="account-error" role="alert"></p>
           <button type="submit">登录</button>
           <button type="button" id="account-toggle">还没有账号？注册</button>

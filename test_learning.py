@@ -1,4 +1,5 @@
 """Exercise learning sessions through the same local HTTP handler as production."""
+import hashlib
 import json
 import secrets
 import sqlite3
@@ -124,6 +125,9 @@ class LearningTests(unittest.TestCase):
         self.server.accounts = Accounts(self.path, self.origin)
         snapshot = self.request(cookie=alice[1])
         self.assertEqual(snapshot["notes"][0]["text"], text)
+        practice = self.request(cookie=alice[1], route="learning?view=questions")
+        self.assertNotIn("notes", practice)
+        self.assertEqual(practice["questions"], snapshot["questions"])
         self.assertEqual(snapshot["questions"][qid]["comments"][0]["text"], "已解决")
         self.assertNotIn("2000-02", snapshot["questions"])
         self.assertEqual(snapshot["userId"], alice[0])
@@ -181,3 +185,97 @@ class LearningTests(unittest.TestCase):
             self.assertEqual({int(c["text"]) for c in q["comments"]}, set(range(i, 12, 2)))
         with closing(sqlite3.connect(self.path)) as db:
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def archive(self, auth, value, source="guest"):
+        record = {"source": source, "key": "learning", "value": value}
+        raw = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()
+        key = "archive:" + hashlib.sha256(raw).hexdigest()
+        self.request(dict(action="write", userId=auth[0], key=key, version=0, value=record),
+                     cookie=auth[1], route="cloud")
+        return key
+
+    def test_import_guest_is_private_and_idempotent(self):
+        alice, bob = self.register("甲"), self.register("乙")
+        qid = "2025-11"
+        guest = dict(notes=[dict(title="笔记", text="$$x^2$$")],
+                     questions={qid: dict(history=[], comments=[dict(text="再看")], research=True)})
+        key = self.archive(alice, guest)
+        self.post(bob, "importGuest", 400, archive=key)
+        self.request(dict(action="importGuest", userId=alice[0], archive=key), cookie=bob[1], status=409)
+        self.post(bob, "importGuest", 400, archive=self.archive(bob, guest, "device"))
+        self.assertEqual(self.request(cookie=bob[1])["questions"], {})
+        self.assertEqual(self.request(cookie=bob[1])["notes"], [])
+
+        self.assertEqual(self.post(alice, "importGuest", archive=key)["imported"], key)
+        before = self.request(cookie=alice[1])
+        self.assertEqual([n["text"] for n in before["notes"]], ["$$x^2$$"])
+        comments = before["questions"][qid]["comments"]
+        self.assertEqual([c["text"] for c in comments], ["再看"])
+        self.post(alice, "deleteComment", qid=qid, id=comments[0]["id"])
+        self.post(alice, "deleteNote", id=before["notes"][0]["id"])
+        self.server.accounts = Accounts(self.path, self.origin)
+        self.post(alice, "importGuest", archive=key)
+        after = self.request(cookie=alice[1])
+        self.assertEqual(after["questions"][qid]["comments"], [])
+        self.assertEqual(after["notes"], [])
+        # Identical content on a second account must have an independent import marker.
+        self.assertEqual(self.archive(bob, guest), key)
+        self.post(bob, "importGuest", archive=key)
+        self.assertTrue(self.request(cookie=bob[1])["questions"][qid]["research"])
+
+    def test_import_guest_merges_history_and_collections(self):
+        auth = self.register()
+        qid, window = "2025-01", 43_200_000
+        start = self.request(cookie=auth[1])["now"] - window - 10000
+        second = start + window + 1000
+        with patch("learning._time_ms", return_value=start + 1000) as clock:
+            self.post(auth, "answer", qid=qid, option="C")
+            clock.return_value = second
+            self.post(auth, "answer", qid=qid, option="D")
+            self.post(auth, "status", qid=qid, status="memory")
+            self.post(auth, "collect", qid=qid, book="wrong", value=True)
+            self.post(auth, "comment", qid=qid, text="云端")
+            self.post(auth, "note", title="原笔记", text="原文")
+        guest = {
+            "notes": [dict(title="原笔记", text="原文"), dict(title="新笔记", text="新内容")],
+            "questions": {
+                qid: dict(history=[
+                    dict(start=start, updated=start, option="B", correct=True),
+                    dict(start=second + 500, updated=second + 900, option="B", correct=False),
+                ], status="unknown", comments=[dict(text="访客")], research=True),
+                "2025-11": dict(history=[dict(start=start, updated=start, correct=False, option=None)],
+                                pendingUntil=start + 5000, comments=[]),
+            },
+        }
+        key = self.archive(auth, guest)
+        self.post(auth, "importGuest", archive=key)
+        self.post(auth, "importGuest", archive=key)
+        snapshot = self.request(cookie=auth[1])
+        q = snapshot["questions"][qid]
+        self.assertEqual(q["history"], [
+            dict(start=start, updated=start + 1000, option="C", correct=False),
+            dict(start=second, updated=second + 900, option="B", correct=True),
+        ])
+        self.assertEqual(q["status"], "memory")
+        self.assertTrue(q["wrong"] and q["research"])
+        self.assertEqual(snapshot["questions"]["2025-11"]["status"], "unknown")
+        self.assertCountEqual([c["text"] for c in q["comments"]], ["访客", "云端"])
+        self.assertCountEqual([n["title"] for n in snapshot["notes"]], ["原笔记", "新笔记"])
+
+    def test_import_guest_rolls_back_partial_writes(self):
+        auth = self.register()
+        self.post(auth, "answer", qid="2025-01", option="B")
+        self.post(auth, "status", qid="2025-01", status="known")
+        before = self.request(cookie=auth[1])
+        guest = dict(notes=[dict(title="新内容", text="笔记")], questions={
+            "2025-01": dict(history=[], comments=[dict(text="评论")], wrong=True),
+            "2025-11": dict(history=[dict(start=100, updated=99, correct=True)], comments=[]),
+        })
+        key = self.archive(auth, guest)
+        self.post(auth, "importGuest", 400, archive=key)
+        after = self.request(cookie=auth[1])
+        self.assertEqual(after["questions"], before["questions"])
+        self.assertEqual(after["notes"], before["notes"])
+        self.post(auth, "importGuest", 400, archive=key)
+        archived = self.request(dict(action="read", userId=auth[0], key=key), cookie=auth[1], route="cloud")
+        self.assertEqual(archived["value"]["value"], guest)

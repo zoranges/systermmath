@@ -1,11 +1,12 @@
-import { user, scoped } from "./account.js";
+import { user } from "./account.js";
+import { signedIn, onFlush, setDirty } from "./cloud.js";
 
-export const signedIn = Boolean(user);
+export { signedIn };
 export const learning = {questions: {}, notes: []};
 export const statuses = {known: "熟悉", unknown: "不会", memory: "有待记忆"};
 export const books = {wrong: "错题本", research: "有待研究本"};
-const guestKey = "math-i-learning-v1";
-const signalKey = scoped("math-learning-change");
+const channel = signedIn && "BroadcastChannel" in window
+  ? new BroadcastChannel("math-learning:" + user.id) : null;
 const roundLength = 12 * 3600 * 1000;
 const listeners = new Set();
 const errors = new Map();
@@ -45,7 +46,8 @@ export function failure(qid) {
 
 async function request(action, payload) {
   const body = action ? JSON.stringify({...payload, userId: user.id, action}) : undefined;
-  const response = await fetch("./api/learning", {
+  const view = action || document.getElementById("library") ? "" : "?view=questions";
+  const response = await fetch("./api/learning" + view, {
     method: action ? "POST" : "GET", cache: "no-store", body,
     headers: action ? {"Content-Type": "application/json"} : {},
     keepalive: !!body && body.length < 8000, signal: AbortSignal.timeout(15000),
@@ -57,17 +59,12 @@ async function request(action, payload) {
   return result;
 }
 
-function readGuest() {
-  const saved = JSON.parse(localStorage.getItem(guestKey) || "null");
-  return saved ?? {questions: {}, notes: []};
-}
-
 async function reload() {
   try {
     if (user === undefined) throw new Error("账号服务连接失败，请刷新后重试");
-    const data = signedIn ? await request() : readGuest();
+    const data = signedIn ? await request() : learning;
     learning.questions = data.questions;
-    learning.notes = data.notes;
+    if (data.notes) learning.notes = data.notes;
     loadError = "";
   } catch (error) {
     loadError = error.message;
@@ -91,7 +88,7 @@ function updateText(items, {id, text, title, updated}, remove) {
 }
 
 function changeGuest(action, data) {
-  const state = readGuest();
+  const state = learning;
   const {qid, correct, option, book, value} = data;
   const stamp = now();
   let result;
@@ -117,11 +114,6 @@ function changeGuest(action, data) {
     }
     result = {question: q};
   }
-  try {
-    localStorage.setItem(guestKey, JSON.stringify(state));
-  } catch {
-    throw new Error("浏览器存储不足，未保存。请先备份内容并释放空间");
-  }
   return result;
 }
 
@@ -132,24 +124,37 @@ function enqueue(work) {
   return next;
 }
 
+let saving = 0;
 export function mutate(action, payload) {
+  saving++;
+  setDirty("learning", true);
   return enqueue(async () => {
     if (loadError) await reload();
     if (loadError) throw new Error(loadError);
     const result = signedIn ? await request(action, payload) : changeGuest(action, payload);
     if (result.notes) learning.notes = result.notes;
     if (result.question) learning.questions[payload.qid] = result.question;
-    if (action === "answer") errors.delete(payload.qid);
-    notify(payload.qid);
-    if (signedIn) {
-      try { localStorage.setItem(signalKey, crypto.randomUUID()); } catch { /* Private mode */ }
+    if (action === "answer") {
+      errors.delete(payload.qid);
+      setDirty("answer:" + payload.qid, false);
     }
+    notify(payload.qid);
+    channel?.postMessage("changed");
     return result;
+  }).finally(() => {
+    saving--;
+    setDirty("learning", saving > 0);
   });
 }
 
+onFlush(async () => {
+  await queue;
+  if (errors.size) throw new Error("有练习记录未同步，请先重试");
+});
+
 export function recordAnswer(qid, {correct, option = null}) {
   return mutate("answer", {qid, correct, option}).catch(error => {
+    setDirty("answer:" + qid, true);
     errors.set(qid, {message: error.message, correct, option});
     notify(qid);
   });
@@ -160,9 +165,7 @@ export function retryRecord(qid) {
   return enqueue(reload);
 }
 
-window.addEventListener("storage", event => {
-  if (event.key === (signedIn ? signalKey : guestKey)) enqueue(reload);
-});
+channel?.addEventListener("message", () => enqueue(reload));
 window.addEventListener("pageshow", e => { if (e.persisted) enqueue(reload); });
 document.addEventListener("visibilitychange", () => {
   if (signedIn && !document.hidden) enqueue(reload);

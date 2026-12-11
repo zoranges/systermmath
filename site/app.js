@@ -1,8 +1,9 @@
 "use strict";
 
+import { signedIn } from "./cloud.js";
 import { questionTools } from "./question-tools.js";
 import { buildPaperArchive, buildTopicMatrix } from "./library.js";
-import { completeQuestion, onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
+import { onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
@@ -114,7 +115,6 @@ function normalize(value) {
 
 function saveAttempt(id, attempt) {
   if (attempt) {
-    completeQuestion(id);
     attempts.set(id, attempt);
   } else attempts.delete(id);
   writeAttempt(id, attempt);
@@ -373,7 +373,8 @@ function updatePracticeProgress(matched = matchingQuestions()) {
   }
   meter.max = Math.max(1, matched.length);
   meter.value = answered;
-  ui.practiceProgress.textContent = `已作答 ${answered} / ${matched.length} · 答对 ${correct}`;
+  ui.practiceProgress.textContent = `已作答 ${answered} / ${matched.length} · 答对 ${correct}`
+    + (signedIn ? "" : " · 访客仅本页有效");
   renderPracticeRail(matched);
 }
 

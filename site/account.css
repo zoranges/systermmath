@@ -148,3 +148,9 @@
   #account-panel input { padding-block: .55rem; }
   #account-toggle { margin-top: .72rem; }
 }
+
+#cloud-tools { margin-top: .8rem; }
+#account-panel #cloud-tools button {
+  display: block; padding: .45rem 0; text-align: left; font-size: .88rem;
+}
+#cloud-tools > div { max-height: 10rem; overflow: auto; }

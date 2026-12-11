@@ -16,7 +16,7 @@ async function request(action, data) {
 }
 
 export const user = hosted ? await request("session").catch(() => undefined) : null;
-export const scoped = key => user ? "account:" + user.id + ":" + key : key;
+const sessions = hosted && "BroadcastChannel" in window ? new BroadcastChannel("math-session") : null;
 
 if (hosted) {
   // A tab restored from the back/forward cache must not display another user's notes.
@@ -25,9 +25,7 @@ if (hosted) {
     if (current !== undefined && current?.id !== user?.id) location.reload();
   };
   window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
-  window.addEventListener("storage", event => {
-    if (event.key === "math-session-change") location.reload();
-  });
+  sessions?.addEventListener("message", refresh);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
   if (user) setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 }
@@ -91,10 +89,11 @@ if (entry && hosted) {
     pending = submit.disabled = toggle.disabled = true;
     error.textContent = "";
     try {
+      if (user) await (await import("./cloud.js")).flushCloud();
       const result = await request(user ? "logout" : registering ? "register" : "login",
         user ? {} : {name: name.value.trim(), password: password.value});
       if ((await request("session"))?.id !== result?.id) throw new Error("请允许本站使用 Cookie 后重试");
-      try { localStorage.setItem("math-session-change", String(Date.now())); } catch { /* private mode */ }
+      sessions?.postMessage("changed");
       location.reload();
     } catch (e) {
       error.textContent = e.name === "Error" ? e.message : "连接失败，请稍后重试";
