@@ -97,8 +97,8 @@ h1, h2, p { margin: 0; }
 .splash::before {
   content: "";
   position: absolute;
-  inset: -25%;
-  background: radial-gradient(38% 34% at 50% 44%, #eef5ff 0%, rgba(255, 255, 255, 0) 64%);
+  inset: -30%;
+  background: radial-gradient(46% 42% at 50% 45%, #edf4ff 0%, rgba(255, 255, 255, 0) 74%);
   opacity: 0;
   animation: splash-glow 1.9s cubic-bezier(.22, .61, .36, 1) .05s forwards;
 }
@@ -220,8 +220,8 @@ h1, h2, p { margin: 0; }
 
 @keyframes splash-glow {
   from { opacity: 0; transform: scale(.92); }
-  45% { opacity: 1; }
-  to { opacity: .7; transform: scale(1); }
+  45% { opacity: .85; }
+  to { opacity: .55; transform: scale(1); }
 }
 
 @keyframes splash-fallback {
