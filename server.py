@@ -1,11 +1,12 @@
 """Serve the versioned static Math I question bank."""
 
 import argparse
+import hashlib
 import os
 import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from functools import partial
+from functools import lru_cache, partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -18,6 +19,7 @@ GZIP_PATHS = {
     "/assets/vendor/three.module.min.js",
     "/bank.json",
     "/catalog.json",
+    "/index.json",
     "/styles.css",
 }
 YEAR_PATH = re.compile(r"/(?:questions|practice)/[0-9]{4}\.json")
@@ -30,6 +32,12 @@ def supports_gzip(path):
         or YEAR_PATH.fullmatch(path) is not None
         or PAPER_PATH.fullmatch(path) is not None
     )
+
+
+@lru_cache(maxsize=128)
+def content_version(path, mtime_ns, size):
+    # Include file metadata in the cache key for in-place local rebuilds.
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 
 
 class BankHandler(SimpleHTTPRequestHandler):
@@ -54,6 +62,13 @@ class BankHandler(SimpleHTTPRequestHandler):
         if supports_gzip(path):
             self.send_header("Vary", "Accept-Encoding")
         cache = "public, max-age=3600" if path.startswith(("/images/", "/assets/")) else "no-cache"
+        query = urlsplit(self.path).query
+        if path.endswith(".json") and supports_gzip(path) and re.fullmatch(r"v=[0-9a-f]{20}", query):
+            source = Path(self.translate_path(path))
+            if source.is_file():
+                info = source.stat()
+                if query[2:] == content_version(source, info.st_mtime_ns, info.st_size):
+                    cache = "public, max-age=31536000, immutable"
         self.send_header("Cache-Control", cache)
         super().end_headers()
 

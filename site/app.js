@@ -1,7 +1,7 @@
 "use strict";
 
 import { buildPaperArchive, buildTopicMatrix } from "./library.js";
-import { ATTEMPTS_KEY, completeQuestion, fishCount, onProgressChange, readAttempts } from "./progress.js";
+import { completeQuestion, fishCount, onAttemptChange, onProgressChange, readAttempts, writeAttempt } from "./progress.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
@@ -57,9 +57,17 @@ const scopeLinks = new Map();
 const subjectMenus = new Map();
 const openQuestions = new Set();
 const previews = new Map();
-const yearRequests = new Map();
-const paperRequests = new Map();
-const attempts = readAttempts();
+const pending = new Map();
+const datasets = new Map();
+const byQuestion = new Map();
+const buckets = new Map();
+const choiceCounts = new Map();
+let versions = {};
+let searchReady = false;
+let practiceObserver;
+let fitObserver;
+let attempts = readAttempts();
+const activeQuizzes = new Map();
 let questions = [];
 let years = [];
 let state;
@@ -108,14 +116,7 @@ function saveAttempt(id, attempt) {
   const earned = attempt ? completeQuestion(id) : false;
   if (attempt) attempts.set(id, attempt);
   else attempts.delete(id);
-  try {
-    const latest = readAttempts();
-    if (attempt) latest.set(id, attempt);
-    else latest.delete(id);
-    localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(Object.fromEntries(latest)));
-  } catch {
-    // The current page can still grade answers when persistent storage is unavailable.
-  }
+  writeAttempt(id, attempt);
   updatePracticeProgress();
   return earned;
 }
@@ -127,6 +128,15 @@ function updateOceanProgress(count) {
 }
 updateOceanProgress(fishCount());
 onProgressChange(updateOceanProgress);
+onAttemptChange(latest => {
+  const previous = attempts;
+  attempts = latest;
+  if (state?.mode !== "practice" || ui.practiceLayout.hidden) return;
+  for (const [id, apply] of activeQuizzes) {
+    if (previous.get(id)?.option !== attempts.get(id)?.option) apply();
+  }
+  updatePracticeProgress();
+});
 
 function makeUrl(filters, questionId) {
   const url = new URL(location.pathname, location.origin);
@@ -260,18 +270,12 @@ function updateScope() {
   const topic = topics.get(state.scope);
   const subject = subjects.get(state.scope);
   const practice = state.mode === "practice";
-  const counts = new Map();
-  for (const question of questions) {
-    if (practice && question.kind !== "choice") continue;
-    for (const scope of ["", question.topic, question.subject]) {
-      counts.set(scope, (counts.get(scope) ?? 0) + 1);
-    }
-  }
   const allLabel = practice ? "全部选择题" : "全部真题";
   scopeLinks.get("").firstElementChild.textContent = allLabel;
   for (const [scope, link] of scopeLinks) {
     link.href = makeUrl({ ...state, scope, page: 1 });
-    link.lastElementChild.textContent = counts.get(scope) ?? 0;
+    const count = practice ? choiceCounts.get(scope) : buckets.get(scope)?.length;
+    link.lastElementChild.textContent = count ?? 0;
     if (state.scope === scope) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
@@ -295,27 +299,66 @@ function updateScope() {
   ui.syllabusPages.parentElement.hidden = !pageRange;
 }
 
-function questionMatchesQuery(question, query) {
-  if (!query) return true;
-  const sourceLocator = /^(\d{4})\s*年?\s*\((\d{1,2})\)$/u.exec(query);
-  if (sourceLocator) {
-    return question.year === Number(sourceLocator[1]) && normalize(question.label) === "(" + Number(sourceLocator[2]) + ")";
+function indexQuestions() {
+  byQuestion.clear();
+  buckets.clear();
+  choiceCounts.clear();
+  for (const question of questions) {
+    byQuestion.set(question.id, question);
+    for (const key of ["", question.subject, question.topic, question.year, question.kind]) {
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(question);
+      if (question.kind === "choice") choiceCounts.set(key, (choiceCounts.get(key) ?? 0) + 1);
+    }
   }
-  const locator = /^(\d{4})\s*(?:年|[-/#:]|\s)\s*第?\s*\(?(\d{1,2})\)?\s*题?$/u.exec(query);
-  if (locator) return question.year === Number(locator[1]) && question.number === Number(locator[2]);
-  const number = /^第\s*(\d{1,2})\s*题$/u.exec(query);
-  if (number) return question.number === Number(number[1]);
-  return query.split(/\s+/u).every((part) => question.searchText.includes(part));
 }
 
-function matchingQuestions() {
-  const query = normalize(state.q);
-  return questions.filter((question) => (
-    (state.mode !== "practice" || question.kind === "choice") &&
+async function prepareSearch() {
+  const catalog = await requestData("catalog.json");
+  if (searchReady) return;
+  const textById = new Map(catalog.questions.map(item => [item.id, item.text]));
+  for (const question of questions) {
+    const text = textById.get(question.id);
+    if (typeof text !== "string") throw new Error("Missing search text for " + question.id);
+    const related = question.related.map(id => topics.get(id)?.label);
+    question.searchText = normalize([
+      question.id, question.year + "年", "第" + question.number + "题", question.label,
+      text, kinds[question.kind], topics.get(question.topic)?.label, subjects.get(question.subject)?.label, ...related,
+    ].join(" "));
+  }
+  searchReady = true;
+}
+
+function parseQuery(value) {
+  const query = normalize(value);
+  if (!query) return {};
+  const sourceLocator = /^(\d{4})\s*年?\s*\((\d{1,2})\)$/u.exec(query);
+  if (sourceLocator) {
+    return { year: Number(sourceLocator[1]), label: "(" + Number(sourceLocator[2]) + ")" };
+  }
+  const locator = /^(\d{4})\s*(?:年|[-/#:]|\s)\s*第?\s*\(?(\d{1,2})\)?\s*题?$/u.exec(query);
+  if (locator) return { year: Number(locator[1]), number: Number(locator[2]) };
+  const number = /^第\s*(\d{1,2})\s*题$/u.exec(query);
+  if (number) return { number: Number(number[1]) };
+  return { terms: query.split(/\s+/u) };
+}
+
+function matchingQuestions(query = parseQuery(state.q)) {
+  const kind = state.mode === "practice" ? "choice" : state.kind;
+  let candidates = questions;
+  for (const key of [state.year, query.year, state.scope, kind]) {
+    if (!key) continue;
+    const bucket = buckets.get(key) ?? [];
+    if (bucket.length < candidates.length) candidates = bucket;
+  }
+  return candidates.filter((question) => (
+    (!kind || question.kind === kind) &&
     (!state.scope || question.topic === state.scope || question.subject === state.scope) &&
     (!state.year || question.year === state.year) &&
-    (!state.kind || question.kind === state.kind) &&
-    questionMatchesQuery(question, query)
+    (query.year === undefined || question.year === query.year) &&
+    (query.number === undefined || question.number === query.number) &&
+    (!query.label || normalize(question.label) === query.label) &&
+    (!query.terms || query.terms.every(term => question.searchText.includes(term)))
   ));
 }
 
@@ -399,6 +442,9 @@ function setStatus(message, actionLabel, action) {
 }
 
 function render(target, focusQuestion) {
+  activeQuizzes.clear();
+  practiceObserver?.disconnect();
+  fitObserver?.disconnect();
   if (state.mode === "matrix") {
     updateMode();
     return;
@@ -408,10 +454,30 @@ function render(target, focusQuestion) {
     renderPaper();
     return;
   }
-  let matched = matchingQuestions();
+  const query = parseQuery(state.q);
+  if (query.terms && !searchReady) {
+    const requested = state;
+    updateMode();
+    updateScope();
+    ui.search.value = state.q;
+    ui.year.value = state.year;
+    ui.kind.value = state.kind;
+    ui.clearFilters.hidden = false;
+    ui.list.hidden = ui.practiceLayout.hidden = ui.paperArchive.hidden = ui.pagination.hidden = true;
+    ui.resultCount.textContent = "";
+    ui.practiceProgress.hidden = true;
+    setStatus("正在加载搜索数据…");
+    prepareSearch().then(() => {
+      if (state === requested) render(target, focusQuestion);
+    }, () => {
+      if (state === requested) setStatus("搜索数据加载失败。", "重试", () => render(target, focusQuestion));
+    });
+    return;
+  }
+  let matched = matchingQuestions(query);
 
   if (target) {
-    const found = questions.find((question) => question.id === target);
+    const found = byQuestion.get(target);
     if (found) {
       if (!matched.includes(found)) {
         const mode = found.kind === "choice" ? state.mode : "browse";
@@ -441,7 +507,7 @@ function render(target, focusQuestion) {
 
   const practice = state.mode === "practice";
   // The default year-archive view is an index: it lists every year instead of
-  // dumping all 519 questions, and only expands into a list once a year, topic,
+  // dumping all questions, and only expands into a list once a year, topic,
   // search term or page is chosen.
   const archiveView = !practice && !filtered && !state.scope && !target && state.page === 1;
   ui.paperArchive.hidden = practice || !archiveView;
@@ -505,7 +571,7 @@ function renderPractice(matched, target, focusQuestion) {
   ui.practiceReader.setAttribute("aria-label", "选择题练习");
   ui.practiceReader.append(intro, list);
 
-  const fitObserver = "IntersectionObserver" in window
+  fitObserver = "IntersectionObserver" in window
     ? new IntersectionObserver((entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) fitMath(entry.target);
@@ -518,12 +584,12 @@ function renderPractice(matched, target, focusQuestion) {
     if (item.body.dataset.state) return;
     item.body.dataset.state = "loading";
     loadYearEntry("practice", item.question).then((choice) => {
-      if (!item.body.isConnected) return;
+      if (!item.body.isConnected || ui.practiceLayout.hidden || ui.questionBrowser.hidden) return;
       const quiz = questionQuiz(item.question, choice);
       item.body.replaceChildren(quiz);
       requestAnimationFrame(() => fitMath(quiz));
     }, () => {
-      if (!item.body.isConnected) return;
+      if (!item.body.isConnected || ui.practiceLayout.hidden || ui.questionBrowser.hidden) return;
       delete item.body.dataset.state;
       const message = element("p", "practice-loading", "题目加载失败。");
       const retry = element("button", "text-button", "重试");
@@ -538,7 +604,7 @@ function renderPractice(matched, target, focusQuestion) {
   };
 
   if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => {
+    practiceObserver = new IntersectionObserver((entries, observer) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         const item = cards[Number(entry.target.dataset.index)];
@@ -549,11 +615,11 @@ function renderPractice(matched, target, focusQuestion) {
     }, { rootMargin: "800px 0px" });
     for (const [index, item] of cards.entries()) {
       item.card.dataset.index = index;
-      observer.observe(item.card);
+      practiceObserver.observe(item.card);
     }
     // Render the first screenful eagerly so the page never waits on scrolling.
     for (const item of cards.slice(0, 6)) {
-      observer.unobserve(item.card);
+      practiceObserver.unobserve(item.card);
       fill(item);
     }
   } else {
@@ -569,48 +635,48 @@ function renderPractice(matched, target, focusQuestion) {
       focused.card.querySelector(".practice-card-label")?.focus({ preventScroll: true });
     });
   } else if (focusQuestion) {
-    requestAnimationFrame(() => title.focus({ preventScroll: true }));
+    requestAnimationFrame(() => ui.resultsTitle.focus({ preventScroll: true }));
   }
+}
 
-  updatePracticeProgress(matched);
+// Share in-flight requests. Keep only a few recently used years of rendered math.
+async function requestData(path) {
+  if (datasets.has(path)) {
+    const value = datasets.get(path);
+    datasets.delete(path);
+    datasets.set(path, value);
+    return value;
+  }
+  if (pending.has(path)) return pending.get(path);
+  const version = versions[path];
+  const url = "./" + path + (version ? "?v=" + version : "");
+  const request = fetch(url).then(response => {
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }).then(data => {
+    if (path !== "catalog.json") {
+      datasets.set(path, data);
+      if (datasets.size > 8) datasets.delete(datasets.keys().next().value);
+    }
+    return data;
+  }).finally(() => pending.delete(path));
+  pending.set(path, request);
+  return request;
 }
 
 async function loadYearEntry(dataset, question) {
-  const path = `./${dataset}/${question.year}.json`;
-  let request = yearRequests.get(path);
-  if (!request) {
-    request = fetch(path).then((response) => {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.json();
-    }).catch((error) => {
-      yearRequests.delete(path);
-      throw error;
-    });
-    yearRequests.set(path, request);
-  }
-  const paper = await request;
+  const path = dataset + "/" + question.year + ".json";
+  const paper = await requestData(path);
   const entry = paper?.[question.id];
   if (!entry) {
-    yearRequests.delete(path);
+    datasets.delete(path);
     throw new Error("Missing question " + question.id);
   }
   return entry;
 }
 
-async function loadPaper(year) {
-  const path = `./papers/${year}.json`;
-  let request = paperRequests.get(path);
-  if (!request) {
-    request = fetch(path).then((response) => {
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      return response.json();
-    }).catch((error) => {
-      paperRequests.delete(path);
-      throw error;
-    });
-    paperRequests.set(path, request);
-  }
-  return request;
+function loadPaper(year) {
+  return requestData("papers/" + year + ".json");
 }
 
 function paperOptions(options, stem) {
@@ -821,6 +887,7 @@ function questionPreview(question, html) {
   }
   if (!preview.textContent.trim()) preview.textContent = "展开查看题目";
   previews.set(question.id, preview);
+  if (previews.size > PAGE_SIZE * 3) previews.delete(previews.keys().next().value);
   return preview.cloneNode(true);
 }
 
@@ -1130,6 +1197,7 @@ function questionQuiz(question, choice) {
     applyAttempt();
     controls[0].input.focus();
   });
+  activeQuizzes.set(question.id, applyAttempt);
   applyAttempt();
   return form;
 }
@@ -1188,7 +1256,7 @@ function connectControls() {
 async function load() {
   setStatus("正在加载真题…");
   try {
-    const response = await fetch("./catalog.json");
+    const response = await fetch("./index.json");
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = await response.json();
     if (!bank.subjects?.length || !bank.questions?.length) throw new Error("Empty bank");
@@ -1198,19 +1266,12 @@ async function load() {
       for (const topic of subject.topics) topics.set(topic.id, { ...topic, subject: subject.id });
     }
 
-    questions = bank.questions.map((question) => {
-      const topic = topics.get(question.topic);
-      const subject = subjects.get(topic?.subject);
-      const related = (question.related ?? []).map((id) => topics.get(id)?.label).join(" ");
-      const searchText = normalize([
-        question.id, question.year + "年", "第" + question.number + "题", question.label,
-        question.text, kinds[question.kind], topic?.label, subject?.label, related,
-      ].join(" "));
-      return { ...question, subject: subject?.id, searchText };
-    }).sort((a, b) => b.year - a.year || a.number - b.number);
-
-    years = [...new Set(questions.map((question) => question.year))];
-    years.sort((a, b) => b - a);
+    versions = bank.versions;
+    questions = bank.questions.map(question => ({
+      ...question, subject: topics.get(question.topic).subject,
+    })).sort((a, b) => b.year - a.year || a.number - b.number);
+    indexQuestions();
+    years = [...new Set(questions.map(question => question.year))];
     const range = years.at(-1) + "–" + years[0];
     ui.year.options[0].textContent = range + " 年";
     byId("matrix-description").textContent = range + " 年 · 左右滑动查看年份，点击数字查看真题。";

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,10 +133,13 @@ function writeGzip(path, data) {
   writeFileSync(`${path}.gz`, gzipSync(data, { level: 9 }));
 }
 
+const versions = {};
 function writeGzippedJson(path, data) {
   const json = Buffer.from(JSON.stringify(data));
   writeFileSync(path, json);
   writeGzip(path, json);
+  const key = path.slice(site.length + 1).replaceAll('\\', '/');
+  versions[key] = createHash('sha256').update(json).digest('hex').slice(0, 20);
 }
 
 function correctedChoice({ id, text }, corrections) {
@@ -196,6 +200,14 @@ if (process.argv.includes('--math-smoke')) {
 } else {
   const taxonomy = readJson(join(analysis, 'taxonomy.json'));
   const source = [...readJson(join(analysis, 'questions.json')), ...readJson(join(analysis, 'questions-supplement.json'))];
+  for (const question of source) {
+    const { year, number, id, text, kind } = question;
+    if (!Number.isInteger(year) || !Number.isInteger(number) || number < 1 ||
+        id !== year + '-' + String(number).padStart(2, '0') ||
+        !Object.hasOwn(kindTitles, kind) || !text?.trim()) {
+      throw new Error('Invalid question: ' + id);
+    }
+  }
   const scoresById = new Map(source.filter(question => Number.isInteger(question.score))
     .map(question => [question.id, question.score]));
   const correctionFile = join(analysis, 'choice-corrections.json');
@@ -248,17 +260,21 @@ if (process.argv.includes('--math-smoke')) {
     subjects: taxonomy.subjects,
     questions,
   };
-  const yearEntries = new Map();
-  const catalogQuestions = questions.map(({ html, ...question }) => {
-    if (!yearEntries.has(question.year)) yearEntries.set(question.year, []);
-    yearEntries.get(question.year).push([question.id, html]);
-    return question;
-  });
-  const yearDirectory = join(site, 'questions');
-  mkdirSync(yearDirectory, { recursive: true });
-  for (const [year, entries] of yearEntries) {
-    writeGzippedJson(join(yearDirectory, `${year}.json`), Object.fromEntries(entries));
+  const questionsByYear = new Map();
+  for (const question of questions) {
+    if (!questionsByYear.has(question.year)) questionsByYear.set(question.year, []);
+    questionsByYear.get(question.year).push(question);
   }
+  for (let year = 2000; year <= 2025; year++) {
+    if (!questionsByYear.has(year)) throw new Error('Missing paper: ' + year);
+  }
+  for (const [year, list] of questionsByYear) {
+    list.sort((a, b) => a.number - b.number);
+    if (list.some((question, i) => question.number !== i + 1)) {
+      throw new Error('Nonconsecutive question numbers in ' + year);
+    }
+  }
+  const catalogQuestions = questions.map(({ html, ...question }) => question);
   const choices = questions.filter(question => question.kind === 'choice');
   const solutions = new Map();
   for (const file of readdirSync(analysis).filter(name => /^solutions-\d{4}-\d{4}\.json$/.test(name))) {
@@ -278,22 +294,18 @@ if (process.argv.includes('--math-smoke')) {
     if (!practiceEntries.has(choice.year)) practiceEntries.set(choice.year, []);
     practiceEntries.get(choice.year).push([choice.id, entry]);
   }
-  const practiceDirectory = join(site, 'practice');
-  mkdirSync(practiceDirectory, { recursive: true });
-  for (const [year, entries] of practiceEntries) {
-    writeGzippedJson(join(practiceDirectory, `${year}.json`), Object.fromEntries(entries));
-  }
-
   const paperStructure = parsePaperStructure(readFileSync(join(project, 'booklet/papers.md'), 'utf8'));
-  const paperDirectory = join(site, 'papers');
-  mkdirSync(paperDirectory, { recursive: true });
-  const questionsByYear = new Map();
-  for (const question of questions) {
-    if (!questionsByYear.has(question.year)) questionsByYear.set(question.year, []);
-    questionsByYear.get(question.year).push(question);
+  if (warnings.length) {
+    writeFileSync(join(analysis, 'math-render-warnings.json'), JSON.stringify(warnings, null, 2));
+    throw new Error('Formula rendering failed. See math-render-warnings.json');
+  }
+  for (const directory of ['questions', 'practice', 'papers']) {
+    mkdirSync(join(site, directory), { recursive: true });
   }
   for (const [year, list] of questionsByYear) {
-    list.sort((a, b) => a.number - b.number);
+    const entries = list.map(({ id, html }) => [id, html]);
+    writeGzippedJson(join(site, 'questions', year + '.json'), Object.fromEntries(entries));
+    writeGzippedJson(join(site, 'practice', year + '.json'), Object.fromEntries(practiceEntries.get(year) ?? []));
     const structure = paperStructure.get(year) ?? { sections: [], scores: new Map() };
     const sections = [];
     let headingIndex = 0;
@@ -330,7 +342,7 @@ if (process.argv.includes('--math-smoke')) {
         for (const question of item.questions) delete question.score;
       }
     }
-    writeGzippedJson(join(paperDirectory, `${year}.json`), {
+    writeGzippedJson(join(site, 'papers', `${year}.json`), {
       year,
       sections: sections.map(({ kind, ...rest }) => rest),
       ...(list.some(question => scoresById.has(question.id)) ? {
@@ -340,14 +352,13 @@ if (process.argv.includes('--math-smoke')) {
   }
   writeGzippedJson(join(site, 'catalog.json'), { ...bank, questions: catalogQuestions });
   writeGzippedJson(join(site, 'bank.json'), bank);
+  // Only full-text searches need the original LaTeX strings.
+  const index = catalogQuestions.map(({ text, ...metadata }) => metadata);
+  writeGzippedJson(join(site, 'index.json'), { ...bank, questions: index, versions });
   for (const asset of ['app.js', 'ink.js', 'styles.css', 'assets/katex/katex.min.css', 'assets/vendor/three.module.min.js']) {
     const path = join(site, asset);
     writeGzip(path, readFileSync(path));
   }
   writeFileSync(join(analysis, 'math-render-warnings.json'), JSON.stringify(warnings, null, 2));
-  if (warnings.length) {
-    console.error(`The ${warnings.length} formula errors are recorded in math-render-warnings.json`);
-    process.exitCode = 1;
-  }
   console.log(`${questions.length} questions, ${choices.length} worked solutions, ${knownTopics.size} outline topics, ${expressionCount} formulas, ${referencedImages.size} diagrams`);
 }
