@@ -5,15 +5,15 @@ const FRAMES = 16;
 const CELL_W = 96;
 const CELL_H = 48;
 const COATS = [
-  { back: '#425b56', flank: '#8daba0', silver: '#d0d8c4', fin: '#697f70', width: 1.0 },
-  { back: '#50696b', flank: '#9cb7ba', silver: '#dae4d7', fin: '#75918c', width: 0.86 },
-  { back: '#655f49', flank: '#a39e7f', silver: '#d3ccae', fin: '#867d61', width: 1.13 },
+  { back: '#294540', flank: '#839d8e', silver: '#d9dfbd', fin: '#617968', width: 1.0 },
+  { back: '#344c53', flank: '#90aeb0', silver: '#e1ece0', fin: '#6a8582', width: 0.86 },
+  { back: '#554833', flank: '#a09973', silver: '#ddd3ac', fin: '#7d7152', width: 1.13 },
 ];
 
 function paintFish(ctx, coat, phase) {
   const bend = x => {
     const distance = Math.max(0, (9 - x) / 26);
-    return distance * distance * 4.6 * Math.sin(phase + x * 0.061);
+    return distance * distance * 5.35 * Math.sin(phase + x * 0.061);
   };
   const move = (x, y) => ctx.moveTo(x, bend(x) + y * coat.width);
   const line = (x, y) => ctx.lineTo(x, bend(x) + y * coat.width);
@@ -31,9 +31,10 @@ function paintFish(ctx, coat, phase) {
   ctx.closePath(); ctx.fill();
   // Paired translucent pectorals spread obliquely behind the gills.
   for (const side of [-1, 1]) {
+    const spread = .88 + .12 * Math.sin(phase + side * .35);
     ctx.globalAlpha = 0.60;
     ctx.beginPath();
-    move(5.3, 1.9 * side); curve(3.5, 3.3 * side, 0.2, 5.55 * side, -1.4, 5.4 * side);
+    move(5.3, 1.9 * side); curve(3.5, 3.3 * side, 0.2, 5.55 * side * spread, -1.4, 5.4 * side * spread);
     curve(-1, 4.0 * side, 1.2, 2.3 * side, 2.8, 1.65 * side); ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -120,17 +121,17 @@ export function createShoreFish(canvas) {
     const w = Math.round(width * scale), h = Math.round(height * scale);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
-    lengthScale = Math.max(0.72, Math.min(1.33, width / 1150));
+    lengthScale = Math.max(0.86, Math.min(1.28, width / 1040));
   }
 
   function addMember(index) {
     const groupId = Math.floor(index / 4);
     if (!groups[groupId]) {
       groups[groupId] = {
-        phase: groupId * 2.39996 - 0.72,
-        pace: 0.024 + 0.014 * random(groupId + 32),
+        phase: groupId * 3.83 - 0.52,
+        pace: 0.143 + 0.034 * random(groupId + 32),
         radius: 0.29 + 0.08 * random(groupId + 66),
-        lane: [0.837, 0.914, 0.877][groupId % 3] + (random(groupId + 56) - 0.5) * 0.023,
+        lane: [0.836, 0.903, 0.872][groupId % 3] + (random(groupId + 56) - 0.5) * 0.017,
         coat: groupId % COATS.length,
       };
     }
@@ -141,10 +142,10 @@ export function createShoreFish(canvas) {
       spacing: (slot - 1.5) * 0.13 + 0.04 * random(index + 5),
       offsetX: (random(index + 41) - 0.5) * 0.038,
       offsetY: [-0.011, 0.016, -0.019, 0.006][slot] + (random(index + 7) - 0.5) * 0.009,
-      length: (22 + 8 * random(index + 11)) * (1 + (group.lane - 0.86) * 2.5),
+      length: (25 + 7 * random(index + 11)) * (1 + (group.lane - 0.86) * 1.8),
       phase: random(index + 24) * TAU,
-      beat: 4.0 + random(index + 19) * 2.0,
-      opacity: 0.80 + 0.15 * random(index + 9),
+      beat: TAU * (1.7 + random(index + 19) * 0.8),
+      opacity: 0.89 + 0.10 * random(index + 9),
     });
   }
 
@@ -154,15 +155,21 @@ export function createShoreFish(canvas) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // Fish never enter the upper beach. Include enough padding for the shadows.
     ctx.clearRect(0, Math.floor(canvas.height * 0.69), canvas.width, canvas.height);
-    const clock = timeSeconds * Math.min(1.6, Math.max(0.82, Math.sqrt(950 / width)));
+    const clock = timeSeconds * Math.min(2, Math.max(.62, Math.sqrt(1040 / width)));
     for (let i = 0; i < total; i++) {
       const f = fish[i], g = f.group;
-      const angle = g.phase + g.pace * clock + f.spacing;
-      const wave = f.phase + clock * 0.21;
-      const x = width * (0.5 + g.radius * Math.sin(angle) + f.offsetX) + Math.sin(wave) * 2 + pointerX * 0.8;
-      const y = height * (g.lane + 0.020 * Math.cos(angle) + f.offsetY) + Math.cos(wave) * 1.2 + pointerY * 0.5;
-      const dx = width * g.radius * Math.cos(angle) * g.pace + 0.42 * Math.cos(wave);
-      const dy = -height * 0.020 * Math.sin(angle) * g.pace - 0.252 * Math.sin(wave);
+      // Each group alternates a brief surge and a longer glide. The derivative
+      // of the path gives every fish its heading through the banking turns.
+      const surge = g.phase + .83 * clock;
+      const angle = g.phase + g.pace * clock + .035 * Math.sin(surge) + f.spacing;
+      const rate = g.pace + .035 * .83 * Math.cos(surge);
+      const bend = 2 * angle + g.phase;
+      const drift = f.phase + clock * .51;
+      const x = width * (.5 + g.radius * Math.sin(angle) + f.offsetX) + 2 * Math.sin(drift) + pointerX * .8;
+      const y = height * (g.lane + .032 * Math.cos(angle) + .011 * Math.sin(bend) + f.offsetY)
+        + 2 * Math.cos(drift) + pointerY * .5;
+      const dx = width * g.radius * Math.cos(angle) * rate + 1.02 * Math.cos(drift);
+      const dy = height * (-.032 * Math.sin(angle) + .022 * Math.cos(bend)) * rate - 1.02 * Math.sin(drift);
       const speed = Math.hypot(dx, dy) || 1;
       const c = scale * dx / speed, s = scale * dy / speed;
       const frame = Math.floor((timeSeconds * f.beat + f.phase) * FRAMES / TAU) % FRAMES;

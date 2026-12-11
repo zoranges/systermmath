@@ -1,6 +1,5 @@
 import { fishCount, onProgressChange } from '../progress.js';
 import { createShoreFish } from './shore-fish.js';
-import { createTide } from './tide.js';
 
 const get = id => document.getElementById(id);
 const canvas = get('ocean');
@@ -9,21 +8,31 @@ const image = document.querySelector('.shore-view img');
 const motion = get('motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const fish = createShoreFish(canvas);
-let count = fishCount(), paused = reduced.matches;
+const pauseKey = 'math-i-shore-paused-v1';
+let count = fishCount(), paused = false;
+try { paused = localStorage.getItem(pauseKey) === '1'; } catch { /* Session-only setting. */ }
 let elapsed = 0, lastFrame = null, frame = 0;
 let pointerX = 0, pointerY = 0;
-const tide = createTide(get('tide'), image, requestFrame);
+let tide = null;
 
 function requestFrame() {
   if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
 }
 function draw(now) {
   frame = 0;
-  if (!paused && lastFrame !== null) elapsed += Math.min(.1, (now - lastFrame) / 1000);
+  if (!paused && lastFrame !== null) {
+    elapsed += (now - lastFrame) / 1000 * (reduced.matches ? .65 : 1);
+  }
   lastFrame = now;
-  tide?.render(elapsed);
   fish.render(elapsed, count, pointerX, pointerY);
   if (!paused) requestFrame();
+  if (tide) {
+    try { tide.render(elapsed); }
+    catch {
+      tide = null;
+      get('tide').hidden = true;
+    }
+  }
 }
 function resize() {
   if (image.clientWidth) tide?.resize();
@@ -40,31 +49,51 @@ function setPaused(value) {
   paused = value;
   lastFrame = null;
   motion.setAttribute('aria-pressed', String(paused));
+  motion.title = paused ? '继续播放海滩动画' : '暂停海滩动画';
   requestFrame();
 }
-motion.addEventListener('click', () => setPaused(!paused));
-reduced.addEventListener('change', e => setPaused(e.matches));
+motion.addEventListener('click', () => {
+  setPaused(!paused);
+  try {
+    if (paused) localStorage.setItem(pauseKey, '1');
+    else localStorage.removeItem(pauseKey);
+  } catch { /* The button still works when storage is unavailable. */ }
+});
+reduced.addEventListener('change', () => { pointerX = pointerY = 0; });
 setPaused(paused);
 updateCount(count);
 onProgressChange(updateCount);
 new ResizeObserver(resize).observe(expedition);
-document.addEventListener('visibilitychange', () => {
+function resetFrameClock() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
   lastFrame = null;
+}
+document.addEventListener('visibilitychange', () => {
+  resetFrameClock();
+  requestFrame();
+});
+window.addEventListener('pagehide', resetFrameClock);
+window.addEventListener('pageshow', () => {
+  resetFrameClock();
   requestFrame();
 });
 canvas.addEventListener('pointermove', e => {
-  if (paused) return;
+  if (paused || reduced.matches) return;
   pointerX = 2 * e.clientX / canvas.clientWidth - 1;
   pointerY = 2 * e.clientY / canvas.clientHeight - 1;
 });
 canvas.addEventListener('pointerleave', () => { pointerX = pointerY = 0; });
 canvas.addEventListener('pointerdown', e => {
   const y = 1 - e.clientY / canvas.clientHeight;
-  if (!paused && y < .31) tide?.disturb(e.clientX / canvas.clientWidth, y, elapsed);
+  if (!paused && !reduced.matches && y < .31) tide?.disturb(e.clientX / canvas.clientWidth, y, elapsed);
 });
 resize();
+// The shoal can swim while the optional water renderer is downloading.
+import('./tide.js').then(({ createTide }) => {
+  tide = createTide(get('tide'), image, requestFrame);
+  resize();
+}).catch(() => { /* The shoreline photograph and swimming fish remain available. */ });
 
 const fullscreen = get('fullscreen');
 fullscreen.disabled = !document.fullscreenEnabled;
