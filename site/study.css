@@ -34,7 +34,9 @@
   background: white;
   border-bottom: 1px solid var(--edge);
 }
-.study-header a { margin-right: auto; color: var(--teal); padding-left: 0; line-height: 1.7; }
+.study-links { display: flex; align-items: center; margin-right: auto; gap: 1rem; }
+.study-header a { color: var(--teal); padding-inline: 0; line-height: 1.7; white-space: nowrap; }
+#review-label { color: var(--teal); font-size: .88rem; font-weight: 650; }
 .switch { background: #eff3f5; border-radius: .65rem; padding: .2rem; gap: .1rem; }
 .switch button { min-height: 2.1rem; white-space: nowrap; }
 #collection { width: 15rem; }
@@ -50,7 +52,7 @@
 .study-heading, .step { justify-content: space-between; }
 #subject { font-size: .88rem; color: var(--teal); font-weight: 600; }
 #heading { color: var(--navy); font: bold 1.52rem/1.5 var(--book); margin-top: .3em; outline: none; }
-#jump { max-width: 45%; font-variant-numeric: tabular-nums; }
+#jump { max-width: 45%; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 #position {
   display: block;
   width: 100%;
@@ -104,7 +106,10 @@
 .study-options label:has(:checked) .letter { background: var(--navy); color: white; }
 .study-options label[data-result=right] .letter { background: var(--teal); color: white; }
 .study-options label[data-result=wrong] .letter { background: var(--error); color: white; }
-.grading { justify-content: flex-end; font: .9rem/1.55 var(--sans); }
+.grading { justify-content: space-between; flex-wrap: wrap; font: .9rem/1.55 var(--sans); }
+.grading span[data-state="right"] { color: var(--success); }
+.grading span[data-state="wrong"] { color: var(--error); }
+#learning { margin-top: 1rem; }
 .grading button, .step button { border-color: var(--edge); }
 #draft { margin-top: 1.65rem; padding-top: 1.25rem; border-top: 1px solid var(--edge); }
 #draft header { flex-wrap: wrap; padding-bottom: .5rem; }
@@ -164,10 +169,14 @@
 .step button { padding-inline: 1.5rem; min-height: 2.7rem; }
 .study #next, .study button.primary { background: var(--navy); color: white; }
 .study #next:hover, .study button.primary:hover { background: #215172; }
+@media (max-width: 47rem) {
+  .study-header { display: grid; grid-template-columns: auto minmax(0,1fr); padding-block: .45rem .65rem; }
+  .study-links { grid-column: 1 / -1; }
+  .study-header:has(#review-label:not([hidden])) { display: flex; }
+  .switch button { padding-inline: .5rem; font-size: .84rem; }
+  #collection { width: 100%; padding-inline: .35rem; font-size: .84rem; }
+}
 @media (max-width: 42rem) {
-  .study-header { display: grid; grid-template-columns: auto 1fr; }
-  .switch { justify-self: end; }
-  #collection { width: 100%; grid-column: 1/-1; }
   .study main { width: 100%; margin: 0; }
   #workbook { border: 0; border-radius: 0; padding: 1.5rem 4vw 3rem; }
   #heading { font-size: 1.22rem; }

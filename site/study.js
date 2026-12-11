@@ -1,3 +1,5 @@
+import { scoped } from "./account.js";
+import { questionTools } from "./question-tools.js";
 import { openDraft } from "./draft.js";
 import { completeQuestion, onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
 
@@ -13,6 +15,8 @@ const names = { choice: "选择题", fill: "填空题", written: "解答题" };
 const cache = new Map();
 const topics = new Map();
 const attempts = readAttempts();
+// A review tests recall without first showing the original answer.
+const reviewAttempts = new Map();
 let bank;
 let list = [];
 let current;
@@ -66,14 +70,43 @@ function selectMode(nextMode, value) {
 }
 
 function selectList(id) {
-  list = bank.questions.filter(q => String(q[mode]) === collection.value)
-    .sort((a, b) => b.year - a.year || a.number - b.number);
+  if (mode !== "review") {
+    list = bank.questions.filter(q => String(q[mode]) === collection.value)
+      .sort((a, b) => b.year - a.year || a.number - b.number);
+  }
   jump.replaceChildren(...list.map((q, index) => {
     const label = (index + 1) + " / " + list.length;
     return new Option(mode === "year" ? label : label + "　" + q.year + " · 第 " + q.number + " 题", q.id);
   }));
   const position = list.findIndex(q => q.id === id);
   show(Math.max(position, 0));
+}
+
+function startReview(id) {
+  mode = "review";
+  document.querySelector(".switch").hidden = true;
+  collection.hidden = true;
+  byId("review-link").hidden = true;
+  byId("review-label").hidden = false;
+  byId("exit").textContent = "‹ 返回复习";
+  byId("exit").href = "./review.html";
+
+  let ids;
+  try {
+    const filter = sessionStorage.getItem(scoped("math-review-url"));
+    if (filter?.startsWith("?")) byId("exit").href += filter;
+    ids = JSON.parse(sessionStorage.getItem(scoped("math-review-list")));
+  } catch { /* Direct question links still work without storage. */ }
+  const lookup = new Map(bank.questions.map(q => [q.id, q]));
+  if (Array.isArray(ids)) {
+    list = [...new Set(ids)].map(key => lookup.get(key)).filter(Boolean);
+  }
+  if (lookup.has(id) && !list.includes(lookup.get(id))) list = [lookup.get(id)];
+  if (!list.length) {
+    notice.textContent = "复习列表已失效，请返回复习页重新选择题目。";
+    return;
+  }
+  selectList(id);
 }
 
 function fitFormulas() {
@@ -125,37 +158,46 @@ function renderOptions(choice) {
   const actions = node("div", "grading");
   const feedback = node("span");
   feedback.setAttribute("role", "status");
-  const submit = node("button", "primary");
-  actions.append(feedback, submit);
+  const retry = node("button", "", "重做此题");
+  retry.type = "button";
+  actions.append(feedback, retry);
   problem.append(options, actions);
+  const displayed = mode === "review" ? reviewAttempts : attempts;
+  const answer = choice.answers.join(" / ");
+  const id = current.id;
   updateGrade = () => {
-    const attempt = attempts.get(current.id);
-    options.disabled = Boolean(attempt);
+    const attempt = displayed.get(id);
     for (const { row, input } of rows) {
       input.checked = input.value === attempt?.option;
       delete row.dataset.result;
       if (attempt && choice.answers.includes(input.value)) row.dataset.result = "right";
       else if (input.checked) row.dataset.result = "wrong";
     }
-    feedback.textContent = attempt ? (choice.answers.includes(attempt.option) ? "回答正确" : "回答有误") : "";
-    submit.textContent = attempt ? "重新作答" : "提交答案";
-    submit.disabled = !attempt;
-  };
-  options.onchange = () => { submit.disabled = false; };
-  submit.onclick = () => {
-    if (attempts.has(current.id)) {
-      attempts.delete(current.id);
-      writeAttempt(current.id, null);
-      solution.open = false;
+    actions.hidden = !attempt;
+    if (attempt) {
+      const correct = choice.answers.includes(attempt.option);
+      feedback.dataset.state = correct ? "right" : "wrong";
+      feedback.textContent = correct ? "回答正确，答案为 " + answer + "。" : "正确答案是 " + answer + "，你选了 " + attempt.option + "。";
     } else {
-      const option = options.querySelector("input:checked")?.value;
-      if (!option) return;
-      const attempt = { option, correct: choice.answers.includes(option) };
-      attempts.set(current.id, attempt);
-      writeAttempt(current.id, attempt);
-      completeQuestion(current.id);
+      feedback.textContent = "";
     }
+    solution.open = Boolean(attempt);
+  };
+  options.onchange = event => {
+    const option = event.target.value;
+    const attempt = { option, correct: choice.answers.includes(option) };
+    displayed.set(id, attempt);
+    attempts.set(id, attempt);
+    completeQuestion(id);
+    writeAttempt(id, attempt);
     updateGrade();
+  };
+  retry.onclick = () => {
+    displayed.delete(id);
+    attempts.delete(id);
+    writeAttempt(id, null);
+    updateGrade();
+    rows[0].input.focus();
   };
   updateGrade();
 }
@@ -164,7 +206,7 @@ onAttemptChange(latest => {
   const previous = attempts.get(current?.id)?.option;
   attempts.clear();
   for (const [id, attempt] of latest) attempts.set(id, attempt);
-  if (previous !== attempts.get(current?.id)?.option) updateGrade?.();
+  if (mode !== "review" && previous !== attempts.get(current?.id)?.option) updateGrade?.();
 });
 
 async function show(index) {
@@ -173,9 +215,11 @@ async function show(index) {
   updateGrade = null;
   const { year, number, id, kind, topic } = current;
   const url = new URL(location.href);
-  url.search = new URLSearchParams({ [mode]: collection.value, id });
+  url.search = new URLSearchParams(mode === "review" ? { review: "1", q: id } : { [mode]: collection.value, id });
   history.replaceState(null, "", url);
-  byId("exit").href = "./bank.html?mode=browse&" + (mode === "year" ? "year=" + year : "scope=" + topic);
+  if (mode !== "review") {
+    byId("exit").href = "./bank.html?mode=browse&" + (mode === "year" ? "year=" + year : "scope=" + topic);
+  }
   byId("subject").textContent = topics.get(topic) + " / " + names[kind];
   byId("heading").textContent = year + " 年 · 第 " + number + " 题";
   document.title = year + " 年第 " + number + " 题 · 沉浸刷题";
@@ -201,7 +245,13 @@ async function show(index) {
     const stem = node("div", "stem");
     stem.innerHTML = choice ? entry.stem : entry;
     problem.replaceChildren(stem);
-    if (choice) renderOptions(entry);
+    byId("learning").replaceChildren(questionTools(current));
+    if (choice) {
+      byId("draft").before(solution);
+      renderOptions(entry);
+    } else {
+      byId("draft").after(solution);
+    }
     for (const image of problem.querySelectorAll('img[alt=""]')) image.alt = "试题插图";
     solution.ontoggle = async () => {
       if (!solution.open) return;
@@ -247,9 +297,15 @@ async function start() {
       for (const topic of subject.topics) topics.set(topic.id, subject.label + " / " + topic.label);
     }
     const params = new URLSearchParams(location.search);
-    const initial = topics.has(params.get("topic")) ? "topic" : "year";
-    selectMode(initial, params.get(initial));
-    selectList(params.get("id"));
+    const id = params.get("q") || params.get("id");
+    if (params.get("review") === "1") {
+      startReview(id);
+    } else {
+      const initial = topics.has(params.get("topic")) ? "topic" : "year";
+      const target = bank.questions.find(q => q.id === id);
+      selectMode(initial, target ? String(target[initial]) : params.get(initial));
+      selectList(id);
+    }
     byId("years").onclick = () => {
       if (mode === "year") return;
       selectMode("year", String(current.year));

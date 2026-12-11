@@ -1,11 +1,11 @@
 "use strict";
 
+import { questionTools } from "./question-tools.js";
 import { buildPaperArchive, buildTopicMatrix } from "./library.js";
 import { completeQuestion, onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
-const AUTO_SUBMIT_SECONDS = 3;
 const BASE_TITLE = document.title;
 const kinds = {
   choice: "选择题",
@@ -124,7 +124,7 @@ function saveAttempt(id, attempt) {
 onAttemptChange(latest => {
   const previous = attempts;
   attempts = latest;
-  if (state?.mode !== "practice" || ui.practiceLayout.hidden) return;
+  if (!state) return;
   for (const [id, apply] of activeQuizzes) {
     if (previous.get(id)?.option !== attempts.get(id)?.option) apply();
   }
@@ -458,6 +458,10 @@ function render(target, focusQuestion) {
   activeQuizzes.clear();
   practiceObserver?.disconnect();
   fitObserver?.disconnect();
+  // Drop inactive tools and their subscriptions before changing readers.
+  ui.list.replaceChildren();
+  ui.practiceReader.replaceChildren();
+  ui.paperReader.replaceChildren();
   if (state.mode === "matrix") {
     updateMode();
     return;
@@ -529,11 +533,9 @@ function render(target, focusQuestion) {
   ui.practiceReader.hidden = !practice || matched.length === 0;
   ui.practiceLayout.hidden = !practice || matched.length === 0;
   if (practice) {
-    ui.list.replaceChildren();
     renderPagination(1);
     renderPractice(matched, target, focusQuestion);
   } else {
-    ui.practiceReader.replaceChildren();
     const start = (state.page - 1) * PAGE_SIZE;
     const page = archiveView ? [] : matched.slice(start, start + PAGE_SIZE);
     ui.list.replaceChildren(...page.map(questionRow));
@@ -557,7 +559,6 @@ function render(target, focusQuestion) {
 }
 
 function renderPractice(matched, target, focusQuestion) {
-  ui.practiceReader.replaceChildren();
   if (!matched.length) return;
 
   const list = element("div", "practice-scroll");
@@ -688,11 +689,15 @@ function loadPaper(year) {
   return requestData("papers/" + year + ".json");
 }
 
-function paperOptions(options, stem) {
+function paperOptions(question, stem) {
   const list = element("div", "paper-options");
-  options.forEach((option, index) => {
-    const row = element("div", "paper-option");
-    row.append(element("span", "paper-option-label", CHOICE_LETTERS[index] + "."));
+  question.options.forEach((option, index) => {
+    const row = element("label", "paper-option");
+    const input = element("input", "visually-hidden");
+    input.type = "radio";
+    input.name = "paper-" + question.id;
+    input.value = CHOICE_LETTERS[index];
+    row.append(input, element("span", "paper-option-label", input.value + "."));
     const content = element("div", "paper-option-body");
     content.innerHTML = option;
     // Markdown parsed standalone numbers such as "3." as empty lists.
@@ -710,7 +715,7 @@ function paperOptions(options, stem) {
 
 function layoutPaper(sheet) {
   if (!sheet?.clientWidth) return;
-  const formulas = sheet.querySelectorAll(".katex");
+  const formulas = sheet.querySelectorAll(".paper-question-body .katex, .paper-option-body .katex");
   for (const formula of formulas) formula.style.removeProperty("font-size");
 
   // Measure the typeset choices together so every row uses the same columns.
@@ -735,7 +740,7 @@ function layoutPaper(sheet) {
   for (const [formula, size] of sizes) formula.style.fontSize = Math.max(10, size) + "px";
 }
 
-function paperSheet(year, sections, source) {
+function paperSheet(year, sections, source, choices) {
   const sheet = element("article", "paper-sheet");
   sheet.setAttribute("aria-label", year + " 年数学一原卷");
 
@@ -775,7 +780,18 @@ function paperSheet(year, sections, source) {
       const body = element("div", "paper-question-body");
       body.innerHTML = question.stem ?? question.html ?? "";
       item.append(body);
-      if (question.options?.length) item.append(paperOptions(question.options, body));
+      const activity = element("details", "paper-activity");
+      activity.append(element("summary", "", "收藏、评论与解析"));
+      if (question.options?.length) {
+        const options = paperOptions(question, body);
+        item.append(options);
+        const controls = [...options.children].map(label => ({ label, input: label.querySelector("input") }));
+        activity.append(quizFeedback(question, choices[question.id], controls, activity));
+      } else {
+        activity.append(questionTools(question), writtenSolution(question));
+      }
+      item.append(activity);
+      activity.addEventListener("toggle", () => { if (activity.open) fitMath(activity); });
       if (question.score && !uniformScore) {
         const points = element("span", "paper-question-note", "（本题满分 " + question.score + " 分）");
         const first = body.firstElementChild;
@@ -859,9 +875,9 @@ function renderPaper() {
   ui.paperReader.replaceChildren(toolbar, stage);
   ui.paperReader.setAttribute("aria-labelledby", "paper-reader-title");
 
-  loadPaper(year).then((paper) => {
+  Promise.all([loadPaper(year), requestData("practice/" + year + ".json")]).then(([paper, choices]) => {
     if (!stage.isConnected) return;
-    const sheet = paperSheet(year, paper.sections ?? [], paper.source);
+    const sheet = paperSheet(year, paper.sections ?? [], paper.source, choices);
     stage.replaceChildren(sheet);
     layoutPaper(sheet);
     for (const image of sheet.querySelectorAll("img")) {
@@ -935,8 +951,12 @@ function questionRow(question) {
     status.append(message);
     details.append(status);
     try {
-      const questionBody = await loadYearEntry("questions", question);
-      const detail = questionDetail(question, questionBody, false);
+      const [questionBody, choice] = await Promise.all([
+        loadYearEntry("questions", question),
+        question.kind === "choice" ? loadYearEntry("practice", question) : null,
+      ]);
+      if (!item.isConnected) return;
+      const detail = questionDetail(question, questionBody, choice);
       status.replaceWith(detail);
       fitMath(detail);
       if (preview.isConnected && !cachedPreview) {
@@ -969,10 +989,29 @@ function questionRow(question) {
   return item;
 }
 
-function questionDetail(question, content, practice) {
+function writtenSolution(question) {
+  const details = element("details", "written-solution");
+  const body = element("div", "quiz-explanation-body");
+  details.append(element("summary", "", "参考答案与解析"), body);
+  details.addEventListener("toggle", async () => {
+    if (!details.open) return;
+    if (!body.childElementCount) {
+      body.textContent = "正在载入解析…";
+      try {
+        body.innerHTML = await loadYearEntry("derivations", question);
+      } catch {
+        body.textContent = "解析加载失败，请收起后重新展开。";
+      }
+    }
+    fitMath(details);
+  });
+  return details;
+}
+
+function questionDetail(question, content, choice) {
   const detail = element("div", "question-detail");
-  if (practice) {
-    detail.append(questionQuiz(question, content));
+  if (choice) {
+    detail.append(questionQuiz(question, choice));
   } else {
     const body = element("div", "question-body");
     body.innerHTML = content;
@@ -980,7 +1019,7 @@ function questionDetail(question, content, practice) {
       const option = diagram.previousElementSibling?.textContent.trim();
       diagram.alt = /^\([A-D]\)$/u.test(option ?? "") ? "选项 " + option + " 的原卷插图" : "原卷插图";
     }
-    detail.append(body);
+    detail.append(body, questionTools(question), writtenSolution(question));
   }
   const actions = element("div", "question-links");
   if (question.label) actions.append(element("span", "", "原卷题号 " + question.label));
@@ -991,23 +1030,16 @@ function questionDetail(question, content, practice) {
     source.rel = "noopener";
     actions.append(source);
   }
-  if (!practice && question.kind === "choice") {
-    const link = element("a", "", "练习此题");
-    link.href = makeUrl({ ...state, mode: "practice", kind: "", page: 1 }, question.id);
-    link.addEventListener("click", (event) => {
-      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      updateState({ mode: "practice", kind: "" }, { target: question.id });
-    });
-    actions.append(link);
-  }
+  const link = element("a", "", "沉浸刷题");
+  link.href = "./study.html?q=" + question.id;
+  actions.append(link);
 
   const related = [...new Set(question.related ?? [])]
     .filter((id) => id !== question.topic && topics.has(id));
   if (related.length) actions.append(element("span", "", "关联考点"));
   for (const id of related) {
     const link = element("a", "", topics.get(id).label);
-    link.href = makeUrl({ mode: practice ? "practice" : "browse", scope: id });
+    link.href = makeUrl({ mode: "browse", scope: id });
     link.addEventListener("click", (event) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
@@ -1019,7 +1051,7 @@ function questionDetail(question, content, practice) {
   const copy = element("button", "text-button", "复制题目链接");
   copy.type = "button";
   copy.addEventListener("click", async () => {
-    const url = makeUrl({ mode: practice ? "practice" : "browse", scope: question.topic }, question.id);
+    const url = makeUrl({ mode: "browse", scope: question.topic }, question.id);
     const value = String(url);
     let copied = false;
     try {
@@ -1064,19 +1096,19 @@ function questionDetail(question, content, practice) {
 }
 
 function questionQuiz(question, choice) {
-  const form = element("form", "quiz");
+  const quiz = element("div", "quiz");
   const stem = element("div", "quiz-stem");
   // All formula and option markup is generated from the local exam and solution sources.
   stem.innerHTML = choice.stem;
   for (const image of stem.querySelectorAll('img[alt=""]')) image.alt = "原卷插图";
 
   const options = element("fieldset", "quiz-options");
-  options.append(element("legend", "visually-hidden", `第 ${question.number} 题，选择一个答案，${AUTO_SUBMIT_SECONDS} 秒后自动提交`));
+  options.append(element("legend", "visually-hidden", "第 " + question.number + " 题，选择后立即判题，可改选"));
   const controls = CHOICE_LETTERS.map((letter, index) => {
     const label = element("label", "quiz-option");
     const input = element("input");
     input.type = "radio";
-    input.name = "option";
+    input.name = "choice-" + question.id;
     input.value = letter;
     const option = element("span", "quiz-option-content");
     const template = document.createElement("template");
@@ -1088,97 +1120,48 @@ function questionQuiz(question, choice) {
     }
     option.append(template.content);
     for (const image of option.querySelectorAll('img[alt=""]')) image.alt = `选项 ${letter} 的原卷插图`;
-    const timer = element("span", "quiz-timeout");
-    timer.setAttribute("aria-hidden", "true");
-    const timerValue = element("span", "quiz-timeout-value", String(AUTO_SUBMIT_SECONDS));
-    timer.append(timerValue);
-    label.append(input, timer, element("span", "quiz-letter", letter), option);
+    const number = option.querySelector("ol:has(> li:only-child:empty)");
+    if (number) number.replaceWith(String(number.start));
+    label.append(input, element("span", "quiz-letter", letter), option);
     options.append(label);
-    return { label, input, timer, timerValue };
+    return { label, input };
   });
+  const images = options.querySelectorAll("img");
+  if (images.length === 1 && options.lastElementChild.contains(images[0])) stem.append(images[0]);
+  quiz.append(stem, options, quizFeedback(question, choice, controls));
+  return quiz;
+}
 
+// The original paper, archive and practice views share one grading path.
+function quizFeedback(question, choice, controls, panel) {
+  const feedback = element("div", "quiz-feedback");
   const buttons = element("div", "quiz-buttons");
-  const submit = element("button", "quiz-submit", "提交答案");
-  submit.type = "submit";
   const retry = element("button", "quiz-retry", "重做此题");
   retry.type = "button";
-  buttons.append(element("span", "submit-hint", "选中后 3 秒自动提交"), submit, retry);
   const result = element("p", "quiz-result");
   result.setAttribute("role", "status");
-  result.tabIndex = -1;
   const explanation = element("section", "quiz-explanation");
   explanation.setAttribute("aria-labelledby", `explanation-${question.id}`);
-  form.append(stem, options, buttons, result, explanation);
-
+  buttons.append(result, retry);
+  feedback.append(buttons, questionTools(question), explanation);
   const correctAnswer = choice.answers.join(" / ");
-  const totalTicks = AUTO_SUBMIT_SECONDS * 10;
-  let countdown;
-
-  function stopCountdown() {
-    if (countdown) clearInterval(countdown.id);
-    countdown = undefined;
-    for (const { label, timer, timerValue } of controls) {
-      label.removeAttribute("data-counting");
-      timer.style.removeProperty("--left");
-      timerValue.textContent = String(AUTO_SUBMIT_SECONDS);
-    }
-  }
-
-  function startCountdown() {
-    stopCountdown();
-    const selected = controls.find(control => control.input.checked);
-    if (!selected || attempts.has(question.id)) return;
-    selected.label.dataset.counting = "true";
-    let ticks = totalTicks;
-    const paint = () => {
-      selected.timer.style.setProperty("--left", String((ticks / totalTicks) * 100));
-      selected.timerValue.textContent = String(Math.max(1, Math.ceil(ticks / 10)));
-    };
-    paint();
-    const id = setInterval(() => {
-      if (!form.isConnected) {
-        stopCountdown();
-        return;
-      }
-      ticks -= 1;
-      if (ticks <= 0) {
-        stopCountdown();
-        submitAnswer(selected.input.value);
-        return;
-      }
-      paint();
-    }, 100);
-    countdown = { id };
-  }
-
-  function submitAnswer(option) {
-    if (!CHOICE_LETTERS.includes(option) || attempts.has(question.id)) return;
-    stopCountdown();
-    saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
-    applyAttempt();
-    result.focus({ preventScroll: true });
-  }
 
   function applyAttempt() {
     const attempt = attempts.get(question.id);
     const answered = Boolean(attempt);
     const correct = choice.answers.includes(attempt?.option);
-    if (answered) stopCountdown();
     for (const { label, input } of controls) {
       input.checked = input.value === attempt?.option;
       if (answered && choice.answers.includes(input.value)) label.dataset.state = "correct";
       else if (answered && input.checked) label.dataset.state = "incorrect";
       else delete label.dataset.state;
     }
-    options.disabled = answered;
-    submit.hidden = answered;
-    submit.disabled = true;
-    retry.hidden = !answered;
-    result.hidden = !answered;
+    buttons.hidden = !answered;
     explanation.hidden = !answered;
     if (answered) {
       result.dataset.state = correct ? "correct" : "incorrect";
       result.textContent = correct ? `答对了！正确答案是 ${correctAnswer}。` : `正确答案是 ${correctAnswer}，你选了 ${attempt.option}。`;
+      if (explanation.childElementCount) return;
       const title = element("h3", "quiz-explanation-title", "解题解析");
       title.id = `explanation-${question.id}`;
       const body = element("div", "quiz-explanation-body");
@@ -1192,14 +1175,15 @@ function questionQuiz(question, choice) {
     }
   }
 
-  options.addEventListener("change", () => {
-    submit.disabled = false;
-    startCountdown();
-  });
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    submitAnswer(new FormData(form).get("option"));
-  });
+  for (const { input } of controls) {
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      const option = input.value;
+      if (panel) panel.open = true;
+      saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
+      applyAttempt();
+    });
+  }
   retry.addEventListener("click", () => {
     saveAttempt(question.id, null);
     applyAttempt();
@@ -1207,7 +1191,7 @@ function questionQuiz(question, choice) {
   });
   activeQuizzes.set(question.id, applyAttempt);
   applyAttempt();
-  return form;
+  return feedback;
 }
 
 function renderPagination(count) {

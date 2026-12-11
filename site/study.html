@@ -7,11 +7,18 @@
   <link rel="stylesheet" href="./assets/katex/katex.min.css">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./study.css">
+  <link rel="stylesheet" href="./choice.css">
+  <link rel="stylesheet" href="./question-tools.css">
   <script type="module" src="./study.js"></script>
 </head>
 <body class="study">
   <header class="study-header">
-    <a id="exit" href="./bank.html?mode=browse">‹ 返回题库</a>
+    <nav class="study-links" aria-label="学习导航">
+      <a id="exit" href="./bank.html?mode=browse">‹ 返回题库</a>
+      <a id="review-link" href="./review.html">复习</a>
+      <a href="./notebooks.html">笔记本</a>
+    </nav>
+    <span id="review-label" hidden>复习模式</span>
     <div class="switch" aria-label="刷题方式" role="group">
       <button id="years" aria-pressed="true">年份套卷</button>
       <button id="topics" aria-pressed="false">大纲专题</button>
@@ -30,6 +37,7 @@
       </header>
       <progress id="position" aria-label="当前题目位置"></progress>
       <section id="problem" aria-label="试题"></section>
+      <div id="learning"></div>
       <section id="draft" aria-label="本题草稿纸">
         <header>
           <h2>草稿纸</h2>

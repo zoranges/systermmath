@@ -264,6 +264,12 @@ if (process.argv.includes('--math-smoke')) {
   const katexAssets = join(site, 'assets/katex');
   mkdirSync(katexAssets, { recursive: true });
   const fullKatex = join(project, 'node_modules/katex/dist');
+  cpSync(join(fullKatex, 'katex.min.js'), join(katexAssets, 'katex.min.js'));
+  const vendor = join(site, 'assets/vendor');
+  mkdirSync(vendor, { recursive: true });
+  const markdownAssets = join(project, 'node_modules/markdown-it');
+  cpSync(join(markdownAssets, 'dist/markdown-it.min.js'), join(vendor, 'markdown-it.min.js'));
+  cpSync(join(markdownAssets, 'LICENSE'), join(vendor, 'markdown-it.LICENSE'));
   cpSync(join(fullKatex, 'katex.min.css'), join(katexAssets, 'katex.min.css'));
   cpSync(join(project, 'node_modules/katex/LICENSE'), join(katexAssets, 'LICENSE'));
   const fonts = join(katexAssets, 'fonts');

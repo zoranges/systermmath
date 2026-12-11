@@ -1,9 +1,12 @@
+import { learning, recordAnswer, signedIn, subscribe } from "./learning.js";
 import { scoped } from "./account.js";
 // Completion is permanent for a question, independently of the current quiz attempt.
 export const ATTEMPTS_KEY = scoped("math-i-practice-v1");
 const attemptPrefix = scoped("math-i-practice-v2:");
 const prefix = scoped("math-i-completed-v1:");
 const questionId = /^20(?:0\d|1\d|2[0-5])-(?:0[1-9]|[1-9]\d)$/u;
+// Resetting a question hides the previous answer in this practice tab only.
+const retrying = new Set();
 const unsaved = new Set();
 let completed = new Set();
 
@@ -32,11 +35,22 @@ export function readAttempts() {
       } catch { /* Skip just the malformed answer. */ }
     }
   } catch { /* Local storage may be disabled. */ }
+  if (signedIn) {
+    for (const [id, q] of Object.entries(learning.questions)) {
+      const last = q.history.at(-1);
+      if (last?.option) result.set(id, {option: last.option, correct: last.correct});
+    }
+  }
+  for (const id of retrying) result.delete(id);
   return result;
 }
 
 export function writeAttempt(id, attempt) {
   if (!questionId.test(id) || (attempt !== null && !validAttempt(attempt))) return;
+  if (attempt) {
+    retrying.delete(id);
+    recordAnswer(id, attempt);
+  } else retrying.add(id);
   try {
     // A retry overrides the legacy answer without rewriting other tabs' records.
     localStorage.setItem(attemptPrefix + id, JSON.stringify(attempt));
@@ -44,6 +58,7 @@ export function writeAttempt(id, attempt) {
 }
 
 export function onAttemptChange(listener) {
+  if (signedIn) subscribe(qid => { if (!qid) listener(readAttempts()); });
   window.addEventListener("storage", event => {
     if (event.key === null || event.key === ATTEMPTS_KEY || event.key.startsWith(attemptPrefix)) {
       listener(readAttempts());

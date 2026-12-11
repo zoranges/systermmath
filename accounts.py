@@ -11,6 +11,8 @@ from contextlib import closing
 from http.cookies import CookieError, SimpleCookie
 from urllib.parse import urlsplit
 
+import learning
+
 TTL = 7 * 86400
 COOKIE = "__Host-math-session"
 USERNAME = re.compile(r"[\u3400-\u9fffA-Za-z0-9_]{2,24}")
@@ -39,6 +41,7 @@ class Accounts:
                 );
                 CREATE INDEX IF NOT EXISTS expiry ON sessions(expires);
             """)
+            learning.initialize(db)
 
     def allow(self, key, limit):
         now = time.monotonic()
@@ -56,8 +59,12 @@ class Accounts:
 
     def handle(self, request):
         route = urlsplit(request.path).path
-        def reply(status, user=None, error=None, token=None):
-            body = json.dumps({"error": error} if error else {"user": user}).encode()
+        is_learning = route == "/api/learning"
+
+        def reply(status, user=None, error=None, token=None, payload=None):
+            if payload is None:
+                payload = {"error": error} if error else {"user": user}
+            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
             request.send_response(status)
             request.send_header("Content-Type", "application/json; charset=utf-8")
             request.send_header("Content-Length", str(len(body)))
@@ -83,24 +90,29 @@ class Accounts:
         now = int(time.time())
         try:
             with closing(sqlite3.connect(self.path)) as db:
+                if request.command == "GET" and is_learning:
+                    return reply(200, payload=learning.handle(db, key, None, request.directory))
                 if request.command == "GET" and route == "/api/session":
                     row = db.execute("""SELECT id, name FROM users JOIN sessions ON id=user_id
                                         WHERE token=? AND expires>?""", (key, now)).fetchone()
                     return reply(200, dict(zip(("id", "name"), row)) if row else None)
-                if request.command != "POST" or route not in ("/api/login", "/api/register", "/api/logout"):
+                if request.command != "POST" or route not in ("/api/login", "/api/register", "/api/logout", "/api/learning"):
                     return reply(404, error="接口不存在")
                 if (request.headers.get("Origin") != self.origin or
                         request.headers.get_content_type() != "application/json"):
                     return reply(403, error="请从本站提交")
                 try:
                     size = int(request.headers.get("Content-Length", "0"))
-                    if not 0 < size <= 4096:
+                    limit = learning.MAX_REQUEST_BYTES if is_learning else 4096
+                    if not 0 < size <= limit:
                         raise ValueError
                     data = json.loads(request.rfile.read(size))
                     if not isinstance(data, dict):
                         raise ValueError
                 except (ValueError, RecursionError):
                     return reply(400, error="请求格式错误")
+                if is_learning:
+                    return reply(200, payload=learning.handle(db, key, data, request.directory))
                 if route == "/api/logout":
                     with db:
                         db.execute("DELETE FROM sessions WHERE token=?", (key,))
@@ -136,7 +148,11 @@ class Accounts:
                     db.execute("INSERT INTO sessions VALUES (?,?,?)",
                                (hashlib.sha256(token.encode()).digest(), uid, now + TTL))
                 return reply(200, {"id": uid, "name": name}, token=token)
+        except learning.LearningError as exc:
+            return reply(exc.status, error=str(exc))
         except sqlite3.IntegrityError:
+            if is_learning:
+                return reply(409, error="数据冲突，请刷新后重试")
             return reply(409, error="该用户名已被使用")
         except sqlite3.Error:
             return reply(503, error="账号服务暂时不可用")

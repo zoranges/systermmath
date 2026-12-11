@@ -1,0 +1,72 @@
+.review { background: #f3f6f8; }
+.review-nav {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  padding: .95rem max(1rem, (100% - 64rem) / 2);
+  border-bottom: 1px solid var(--line); background: white;
+}
+.review-nav h1 { font-size: 1.08rem; letter-spacing: .03em; }
+.review-nav a:last-child { justify-self: end; }
+.review a { color: var(--accent-strong); font-size: .91rem; font-weight: 550; text-decoration: none; }
+.review a:hover { text-decoration: underline; }
+.review main { width: min(64rem, calc(100% - 2rem)); margin: 3rem auto 4rem; }
+.review .results-heading { margin-bottom: 1.2rem; }
+#overview { font-size: .9rem; color: #deeff5; }
+.rv-controls, #rows { background: white; border-radius: 1rem; border: 1px solid var(--line); }
+.rv-controls { padding: 1.25rem; }
+#groups, .rv-selects, .rv-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .52rem; }
+.review button, .review select {
+  font-size: .88rem; color: var(--ink); min-height: 2.4rem; background: transparent;
+  border-radius: .56rem; padding: .48rem .7rem; border: 1px solid transparent;
+}
+.review button:hover { background: var(--hover); }
+#groups button { background: #f2f6f9; }
+#groups button span { margin-left: .43rem; color: var(--subtle); font-size: .82rem; }
+#groups button[aria-pressed=true] { background: var(--ink); color: white; font-weight: 600; }
+#groups button[aria-pressed=true] span { color: #99e6d8; }
+#groups button:hover { border-color: #77ada8; }
+.rv-selects { margin-top: 1rem; }
+.review select { border-color: var(--line); min-width: 0; max-width: 100%; flex: 1; }
+#topic { flex: 1.8; }
+#sort { flex: 1.5; }
+#reset, #more { color: var(--accent-strong); }
+.rv-help { margin-top: 1rem; color: var(--subtle); font-size: .83rem; }
+.rv-help summary { cursor: pointer; width: fit-content; }
+.rv-help p { margin: .5rem 0; line-height: 1.8; }
+.rv-summary { justify-content: space-between; margin: 1.6rem 0 .85rem; }
+.rv-summary h2 { font-size: 1.12rem; }
+#storage { font-size: .8rem; color: var(--subtle); }
+#start { color: white; font-weight: 600; background: var(--accent); padding: .65rem 1.45rem; }
+#start:hover { background: var(--accent-strong); }
+#start:disabled { opacity: .5; }
+.rv-empty { padding: 3rem 1rem; text-align: center; }
+.rv-empty h3 { font-size: 1rem; font-weight: 550; margin: 0 0 .9rem; }
+#rows { overflow: hidden; }
+.review .rv-row {
+  display: grid; grid-template-columns: minmax(0,2fr) .85fr 1fr 1fr;
+  align-items: center; gap: 1rem; width: 100%; text-align: left;
+  border-radius: 0; padding: 1rem 1.4rem; font-variant-numeric: tabular-nums;
+}
+.rv-row:focus-visible { outline-offset: -3px; }
+.rv-row + .rv-row { border-top: 1px solid var(--line); }
+.rv-row strong { font-size: .95rem; }
+.rv-row small { display: block; color: var(--subtle); font-size: .78rem; margin-top: .15rem; }
+.rv-badge { justify-self: start; padding: .22rem .62rem; background: #f1f4f8; color: var(--subtle); border-radius: 1rem; font-size: .8rem; }
+.rv-badge[data-state=known] { color: #04615d; background: #dcf6ef; }
+.rv-badge[data-state=unknown] { color: #a12c30; background: #fff0ec; }
+.rv-badge[data-state=memory] { color: #935a0a; background: #fff5db; }
+.rv-score { justify-self: end; font-weight: 600; text-align: right; }
+.rv-score progress { display: block; width: 6rem; margin-top: .4rem; height: .4rem; accent-color: var(--accent); }
+#more { display: block; margin: 1rem auto; }
+#failure:not(:empty) { color: var(--error); margin-top: 1rem; }
+@media (max-width: 48rem) {
+  .review main { margin-top: 2.2rem; }
+  .rv-controls { padding: .8rem; }
+  .rv-selects { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .review .rv-row { grid-template-columns: minmax(0,1fr) auto; padding: .95rem; gap: .65rem; }
+  .rv-badge { justify-self: end; }
+  #groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .36rem; }
+  #groups button { display:flex; justify-content:space-between; align-items:center; font-size:.82rem; }
+  .review select { font-size: .83rem; padding-inline: .35rem; }
+  #overview { font-size: .8rem; }
+  #start { padding-inline: .92rem; }
+}

@@ -15,7 +15,7 @@ async function request(action, data) {
   return result.user;
 }
 
-const user = hosted ? await request("session").catch(() => undefined) : null;
+export const user = hosted ? await request("session").catch(() => undefined) : null;
 export const scoped = key => user ? "account:" + user.id + ":" + key : key;
 
 if (hosted) {

@@ -9,9 +9,11 @@
   <link rel="stylesheet" href="./assets/katex/katex.min.css">
   <link rel="stylesheet" href="./styles.css?v=crest">
   <link rel="stylesheet" href="./account.css?v=glass">
+  <link rel="stylesheet" href="./choice.css">
+  <link rel="stylesheet" href="./question-tools.css">
   <script type="module" src="./account-art.js?v=glass"></script>
   <script type="module" src="./tides.js?v=crest"></script>
-  <script type="module" src="./app.js?v=clean"></script>
+  <script type="module" src="./app.js?v=learning"></script>
   <script type="module" src="./ink.js"></script>
 </head>
 <body>
@@ -36,6 +38,8 @@
         <a class="mode-link" id="study-mode" href="./study.html">沉浸刷题</a>
       </nav>
       <div class="bank-actions">
+        <a class="personal-link" href="./review.html">复习</a>
+        <a class="personal-link" href="./notebooks.html">笔记本</a>
         <a class="syllabus-document" data-syllabus-reader href="./syllabus.html" target="_blank" rel="noopener"
            aria-label="大纲（新标签页）">大纲</a>
         <a id="account-entry" href="https://zoranges.xyz/bank.html?mode=practice#account">登录 / 注册</a>
@@ -55,7 +59,7 @@
             <label>密码<input name="password" required type="password" autocomplete="current-password" placeholder="10–128 个字符"></label>
             <label hidden>确认密码<input name="confirmation" required disabled type="password" autocomplete="new-password" placeholder="再次输入密码"></label>
           </fieldset>
-          <p class="account-note">答题记录与草稿按账号保存在当前浏览器，<span>访客记录单独保留。</span></p>
+          <p class="account-note">登录后同步练习记录、笔记和收藏。<span>草稿和访客记录仅保存在本机。</span></p>
           <p id="account-error" role="alert"></p>
           <button type="submit">登录</button>
           <button type="button" id="account-toggle">还没有账号？注册</button>

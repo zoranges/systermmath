@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>笔记本 · 数海漫游</title>
+  <link rel="stylesheet" href="./assets/katex/katex.min.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./notebooks.css">
+  <script type="module" src="./notebooks.js"></script>
+</head>
+<body class="notebooks">
+  <header class="nb-head">
+    <a href="./bank.html?mode=practice">‹ 返回题库</a>
+    <h1>笔记本</h1>
+    <a href="./review.html">复习模式</a>
+  </header>
+  <main class="nb-layout">
+    <aside aria-label="我的笔记本">
+      <nav id="shelves" aria-label="题目与评论">
+        <button data-book="wrong">错题本 <span></span></button>
+        <button data-book="research">有待研究本 <span></span></button>
+        <button data-book="comments">我的评论 <span></span></button>
+      </nav>
+      <div class="nb-caption">
+        <h2>我的笔记</h2>
+        <button id="new-note" class="accent">＋ 新建笔记本</button>
+      </div>
+      <nav id="library" aria-label="文本笔记"></nav>
+      <p class="nb-muted" id="storage"></p>
+    </aside>
+    <section class="nb-main">
+      <div id="failure" role="alert" hidden>
+        <span></span><button id="retry">重试</button>
+      </div>
+      <p id="message" role="status"></p>
+      <div id="collection" hidden>
+        <div class="nb-row">
+          <h2 id="book-title"></h2>
+          <a id="review-book" class="accent"></a>
+        </div>
+        <div id="entries"></div>
+      </div>
+      <div id="editor" hidden>
+        <div class="nb-row">
+          <input id="title" aria-label="笔记本名称" placeholder="笔记本名称" maxlength="60" required>
+          <button id="delete-note" class="danger">删除</button>
+          <button id="save" class="accent">保存</button>
+        </div>
+        <div class="nb-row nb-bar">
+          <div id="views" role="group" aria-label="笔记视图">
+            <button data-view="write">编辑</button>
+            <button data-view="split">分栏</button>
+            <button data-view="read">预览</button>
+          </div>
+          <span class="nb-muted" id="saved" role="status"></span>
+          <button id="duplicate" hidden>保存为副本</button>
+        </div>
+        <div id="panes">
+          <textarea id="source" aria-label="笔记正文" maxlength="50000" spellcheck="false" placeholder="使用 Markdown 记笔记，输入 $x^2$ 插入公式"></textarea>
+          <article id="preview" aria-label="笔记预览"></article>
+        </div>
+        <div class="nb-row nb-footer">
+          <span>行内公式 <code>$…$</code>　独立公式 <code>$$…$$</code></span>
+          <span id="length"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+  <noscript>请启用 JavaScript 以查看和编辑笔记。</noscript>
+</body>
+</html>

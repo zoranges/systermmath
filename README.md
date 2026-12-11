@@ -2,19 +2,27 @@
 
 [Open 数海漫游 on HTTPS](https://zoranges.xyz/)
 
-Mathematics I past papers from 2000 through 2025, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with browser-saved progress.
+Mathematics I past papers from 2000 through 2025, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with account-based progress.
 
 The bank contains **585 questions** across **22 syllabus topics**. All **209 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
 
 Open **大纲** in the question bank to read the [newly typeset 2026 syllabus](site/syllabus.html) or [download its PDF](site/assets/exam-syllabus-typeset.pdf). Each topic’s **大纲考试要点** opens its first relevant page. The edition follows the dimensions, line positions and pagination of the [source scan](site/assets/exam-syllabus.pdf). The 158 supplied pages skip printed folios 128–129, 148–149 and 152–153 in the appendix.
 
-Click or tap anywhere on the animated cover to start practicing. Select **数海漫游** in the question bank to return to the cover. Progress is saved in the browser for the site address you use.
+Click or tap anywhere on the animated cover to start practicing. Select **数海漫游** in the question bank to return to the cover.
 
 ## Accounts
 
-Use **登录 / 注册** in the bank header. Registration signs in immediately. A session lasts seven days or until sign-out. Guest answers and notes remain separate. Answers, ink and draft sheets stay in browser storage on the current device. Account separation in the interface does not encrypt device storage. The static Pages mirror links to the HTTPS bank for accounts.
+Use **登录 / 注册** in the bank header. Registration signs in immediately. A session lasts seven days or until sign-out. Signed-in accounts sync new practice rounds, status labels, collections, private comments and notebooks through the server. Guest activity, handwriting and draft sheets stay in the current browser. Older local answers are preserved but have no timestamps and cannot be reconstructed into practice rounds. Account separation in the interface does not encrypt device storage. The static Pages mirror links to the HTTPS bank for accounts.
 
 For local account testing, run `python server.py` from the project root and open `http://127.0.0.1:5010/bank.html`. The default local account directory is `.bank-state/`. For the hosted service install `deploy/accounts.conf` as a systemd drop-in for `systermmath.service` alongside the existing Caddy configuration. The API requires the loopback HTTPS proxy and the configured origin. Back up `/var/lib/systermmath/accounts.sqlite3` separately using SQLite backup. Keep this directory outside web roots and releases.
+
+## Learning and review
+
+* **笔记本** stores plain text with Markdown and KaTeX previews. Use **保存** or Ctrl+S. **错题本** and **有待研究本** are independent collections for questions only. **我的评论** collects private comments.
+* Select an option to grade it immediately. Change it to update the answer. For written and fill-in questions, compare your work to the solution and self-grade. Five seconds after each answer the status changes to **熟悉** or **不会**. A manual selection, including **有待记忆**, cancels that pending change.
+* Attempts within 12 hours of the first answer in a round replace its result. At the boundary a new round begins. Mastery is the weighted percent correct across rounds with weights 1 through n, newest last. Manual status and collections never change the score.
+* **复习** filters by mastery, status, collection, last result, year, topic or question type. The selected order is fixed for that review and previous answers are hidden until you answer.
+* Run `python -B -m unittest test_accounts test_learning` against temporary databases for API tests.
 
 ## Run the website
 

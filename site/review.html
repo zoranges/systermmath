@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>复习模式 · 数海漫游</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./review.css">
+  <script type="module" src="./tides.js?v=crest"></script>
+  <script type="module" src="./review.js"></script>
+</head>
+<body class="review">
+  <header class="review-nav">
+    <a href="./bank.html?mode=practice">‹ 返回题库</a>
+    <h1>复习模式</h1>
+    <a href="./notebooks.html">笔记本</a>
+  </header>
+  <main>
+    <div class="results-heading">
+      <canvas class="tides" aria-hidden="true"></canvas>
+      <h2 id="headline">我的练习</h2>
+      <p id="overview"></p>
+    </div>
+    <section class="rv-controls" aria-label="筛选复习题目">
+      <div id="groups" role="group" aria-label="学习状态"></div>
+      <div class="rv-selects">
+        <select id="mastery" aria-label="熟练度">
+          <option value="">全部熟练度</option>
+          <option value="low">低于 60%</option>
+          <option value="middle">60% 至 79%</option>
+          <option value="high">80% 及以上</option>
+        </select>
+        <select id="topic" aria-label="考点"><option value="">全部考点</option></select>
+        <select id="year" aria-label="年份"><option value="">全部年份</option></select>
+        <select id="kind" aria-label="题型">
+          <option value="">全部题型</option>
+          <option value="choice">选择题</option><option value="fill">填空题</option><option value="written">解答题</option>
+        </select>
+        <select id="sort" aria-label="排序">
+          <option value="asc">熟练度从低到高</option>
+          <option value="desc">熟练度从高到低</option>
+          <option value="older">最久未练优先</option>
+          <option value="newer">最近练习优先</option>
+          <option value="times">练习次数最少优先</option>
+        </select>
+        <button id="reset">重置</button>
+      </div>
+      <details class="rv-help">
+        <summary>练习次数和熟练度如何计算？</summary>
+        <p>从每轮首次作答开始，12 小时内的改选和重做只记一次，以最后结果为准。满 12 小时再次作答开始新一轮。</p>
+        <p>熟练度是加权正确率。按时间从早到晚，每轮权重依次为 1、2、3……例如先错后对，两轮熟练度为 2 ÷ 3 ≈ 67%。手动调整状态不会改变判题记录或熟练度。</p>
+        <p>答题 5 秒后，答对标为熟悉，答错标为不会。倒计时内手动选择会取消这一次自动标记。收藏本只收录你手动收藏的题。</p>
+      </details>
+    </section>
+    <div id="failure" role="alert"></div>
+    <div class="rv-summary">
+      <div><h2 id="total" aria-live="polite">加载中…</h2><div id="storage"></div></div>
+      <button id="start" disabled>开始复习</button>
+    </div>
+    <div id="rows"></div>
+    <button id="more" hidden>加载更多</button>
+  </main>
+</body>
+</html>

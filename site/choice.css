@@ -1,0 +1,37 @@
+/* Feedback stays next to the answer without moving keyboard focus. */
+.quiz-feedback { min-width: 0; font: 1rem/1.55 var(--sans); }
+.quiz-feedback .quiz-buttons { justify-content: space-between; }
+.quiz-buttons .quiz-result { flex: 1 1 10rem; min-width: 0; }
+.quiz-feedback .quiz-explanation { margin-top: .85rem; }
+.quiz-feedback .quiz-buttons[hidden] + .question-tools { margin-top: 0; }
+.quiz-feedback .quiz-retry { font-size: .83rem; }
+.quiz-option:has(input:checked),
+.study-options label:has(:checked) { box-shadow: inset 3px 0 var(--accent); }
+.quiz-option[data-state=incorrect]:has(input:checked),
+.study-options label[data-result=wrong] { box-shadow: inset 3px 0 var(--error); }
+.written-solution { margin-top: .95rem; border-top: 1px solid var(--line); }
+.written-solution > summary { padding: .9rem 0; color: var(--accent-strong); font: 600 .92rem/1.55 var(--sans); }
+.written-solution .quiz-explanation-body { line-height: 1.85; }
+
+/* Keep the printed exam clean while allowing answers on screen. */
+.paper-activity { grid-column: 2; min-width: 0; margin-top: .45rem; }
+.paper-activity > summary {
+  color: var(--accent-strong);
+  font: 500 .82rem/1.6 var(--sans);
+  padding-block: .25rem;
+}
+.paper-activity[open] > summary { margin-bottom: .5rem; }
+@media screen {
+  .paper-option { cursor: pointer; border-radius: .25em; }
+  .paper-option:hover { background: var(--hover); }
+  .paper-option:has(:focus-visible) { outline: 2px solid var(--accent); }
+  .paper-option[data-state=correct] { background: var(--success-soft); }
+  .paper-option[data-state=incorrect] { background: var(--error-soft); }
+  .paper-option:has(:checked) .paper-option-label { font-weight: bold; text-decoration: underline; }
+}
+@media (max-width: 42rem) {
+  .paper-activity { grid-column: 1 / -1; }
+  .quiz-buttons .quiz-result { flex-basis: 12rem; }
+  .quiz-feedback .quiz-retry { margin-left: auto; }
+}
+@media print { .paper-activity, .paper-option input { display: none !important; } }
