@@ -1,0 +1,13 @@
+{
+  "name": "math-i-topic-bank",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "katex": "0.19.1",
+    "markdown-it": "14.1.0"
+  }
+}

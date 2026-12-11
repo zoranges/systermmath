@@ -1,0 +1,15 @@
+% This option differs from the preceding option on the negative x half-axis.
+\begin{tikzpicture}[x=0.017cm,y=0.017cm,line cap=round,line join=round]
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (-84,0) -- (106,0) node[right,inner sep=1pt] {$x$};
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (0,-74) -- (0,112) node[right,inner sep=1pt] {$y$};
+  \node[below left,inner sep=1.2pt] at (0,0) {$O$};
+  \draw[line width=.72pt]
+    (-78,8) .. controls (-55,10) and (-32,22) .. (-21,37)
+            .. controls (-13,48) and (-9,64) .. (-8,80);
+  \draw[line width=.72pt]
+    (7,-65) .. controls (8,-26) and (12,2) .. (19,21)
+            .. controls (31,46) and (47,0) .. (59,0)
+            .. controls (73,0) and (90,37) .. (100,66);
+\end{tikzpicture}

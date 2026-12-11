@@ -1,0 +1,44 @@
+% Two sheets and their visible and hidden edges in the primed coordinates.
+\begin{tikzpicture}[
+  x=.026cm,y=-.026cm,line width=.65pt,line cap=round,line join=round,
+  hidden/.style={densely dotted},
+  axis tip/.style={-{Stealth[length=2.7mm,width=2.15mm]}}
+]
+  \coordinate (origin) at (155,123);
+  \coordinate (left vertex) at (112,123);
+  \coordinate (left top) at (41.5,59.5);
+  \coordinate (left bottom) at (41.5,184);
+  \coordinate (right vertex) at (198,123);
+  \coordinate (right top) at (269.5,61);
+  \coordinate (right bottom) at (269.5,186);
+
+  \draw (4,122.5) -- (19,122.5);
+  \draw[hidden] (19,122.5) -- (left vertex);
+  \draw (left vertex) -- (right vertex);
+  \draw[hidden] (right vertex) -- (269.5,123);
+  \draw[axis tip] (269.5,123) -- (341,123)
+    node[anchor=north east,inner sep=.5pt,yshift=-2.2pt] {$x'$};
+  \draw[axis tip] (155,194) -- (155,1)
+    node[below left,inner sep=1pt] {$z'$};
+  \draw[axis tip] (100.5,175) -- (239.5,44)
+    node[above left,inner sep=1pt] {$y'$};
+  \node[below right,inner sep=1.3pt] at (origin) {$O$};
+
+  \draw (left top) .. controls (73,68) and (113,91) .. (left vertex)
+    .. controls (112,152) and (78,176) .. (left bottom)
+    .. controls (8.5,183) and (14.5,64) .. (left top);
+  \draw[hidden] (left top) .. controls (68,60) and (78,183) .. (left bottom);
+  \draw[hidden] (left top) -- (left bottom);
+  \draw[hidden] (19.5,142) -- (41.5,123) -- (64,105.5)
+    .. controls (87,102) and (108,107) .. (left vertex);
+  \draw (19.5,142) .. controls (58,153) and (92,147) .. (left vertex);
+
+  \draw (right top) .. controls (231,73) and (194,96) .. (right vertex)
+    .. controls (197,152) and (236,185) .. (right bottom);
+  \draw (right top) .. controls (299,60) and (300,185) .. (right bottom)
+    .. controls (234,186) and (244,62) .. cycle;
+  \draw (right top) -- (right bottom);
+  \draw[hidden] (right vertex) .. controls (224,99) and (253,89) .. (291.5,103.5);
+  \draw (right vertex) .. controls (201,134) and (225,141) .. (246.5,142)
+    -- (291.5,103.5);
+\end{tikzpicture}

@@ -1,0 +1,18 @@
+% The diameters and orientations of these semicircles are stated in the paper.
+\begin{tikzpicture}[x=0.69cm,y=0.69cm,line cap=round,line join=round]
+  \draw[-{Stealth[length=2.55mm,width=1.9mm]},line width=.58pt]
+    (-3.65,0) -- (4.35,0) node[below left,inner sep=1.1pt] {$x$};
+  \draw[-{Stealth[length=2.55mm,width=1.9mm]},line width=.58pt]
+    (0,-1.52) -- (0,2.76) node[left,inner sep=1.1pt] {$y$};
+  \foreach \tick in {-1,1}
+    \draw[line width=.56pt] (\tick,0) -- (\tick,.16);
+  % Set the labels just clear of the two lower lobes, as in the scan.
+  \foreach \position/\tick in {-3.10/-3,-2.32/-2,-1/-1,1/1,1.78/2,3.18/3}
+    \node[below,inner sep=2pt] at (\position,0) {$\tick$};
+  \node[below left,inner sep=1.5pt] at (0,0) {$O$};
+  \draw[line width=.76pt]
+    (-3,0) arc[start angle=180,end angle=0,radius=.50]
+    (-2,0) arc[start angle=180,end angle=360,radius=1]
+    (0,0)  arc[start angle=180,end angle=0,radius=1]
+    (2,0)  arc[start angle=180,end angle=360,radius=.50];
+\end{tikzpicture}

@@ -1,0 +1,21 @@
+% Unit square and the four triangular regions appearing in the integral.
+\begin{tikzpicture}[
+  x=1.20cm,y=1.20cm,line width=.60pt,line cap=round,line join=round,
+  axis tip/.style={-{Stealth[length=2.7mm,width=2.05mm]}}
+]
+  \draw[axis tip] (-1.64,0) -- (2.23,0)
+    node[anchor=north,inner sep=.5pt,xshift=-1.3pt,yshift=-3pt] {$x$};
+  \draw[axis tip] (0,-1.55) -- (0,2.06)
+    node[anchor=east,inner sep=.5pt,xshift=-2.3pt,yshift=-2.3pt] {$y$};
+  \draw (-1,-1) rectangle (1,1);
+  \draw (-1,-1) -- (1,1) (-1,1) -- (1,-1);
+  \node[fill=white,inner sep=1.2pt] at (0,.66) {$D_1$};
+  \node[fill=white,inner sep=1.2pt] at (-.67,0) {$D_2$};
+  \node[fill=white,inner sep=1.2pt] at (0,-.66) {$D_3$};
+  \node[fill=white,inner sep=1.2pt] at (.67,0) {$D_4$};
+  \node at (-1.34,-.28) {$-1$};
+  \node at (1.16,-.27) {$1$};
+  \node at (-.19,1.22) {$1$};
+  \node at (-.28,-1.24) {$-1$};
+  \node at (-.19,-.39) {$O$};
+\end{tikzpicture}

@@ -1,2 +1,34 @@
 # systermmath
-systermmath
+
+Mathematics I past papers from 2000 through 2022, organized by the 2026 entrance exam syllabus. The site includes a topic-by-year matrix, a paper archive, searchable questions, and a multiple-choice practice reader with browser-saved progress.
+
+The bank contains **519 questions** across **22 syllabus topics**. All **179 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
+
+## Run the website
+
+The repository includes the built site. From the repository root, start it with Python 3.9 or later.
+
+```sh
+python server.py --port 5010
+```
+
+Open [the local site](http://127.0.0.1:5010/). To rebuild the static data and assets after editing the sources, run `npm ci` and `npm run build`.
+
+## Data and source files
+
+| Path | Contents |
+| --- | --- |
+| `data/questions.json` | Question text, identifiers, types, years, and booklet page references |
+| `data/taxonomy.json`, `data/class-*.json` | Syllabus topics and per-question classifications |
+| `data/solutions-*.json`, `data/choice-corrections.json` | Answer keys, worked explanations, and scan-verified transcription fixes |
+| `site/` | Built website, all yearly question and practice files, diagrams, KaTeX assets, and the [typeset booklet PDF](site/assets/exam-papers.pdf) |
+| `booklet/` | Editable Markdown and LaTeX, TikZ and SVG figures, and the [editable source ZIP](booklet/Graduate_Entrance_Exam_Math_I_2000-2022_Editable_Source.zip) |
+| `sources/` | The 79 original exam pages, page-number mappings, and PaddleOCR text and layout blocks |
+
+## Rebuild the booklet and question index
+
+Compile `booklet/main.tex` twice with XeLaTeX from the `booklet` directory. The source uses CTeX, Fandol, Libertinus, Unicode Math, and TikZ. `booklet/README.txt` documents the source files.
+
+The question parser reads the editable Markdown and the checked-in booklet PDF together to recover the catalogue's exact page references. Install `pypdf` and run `python tools/parse_questions.py` from the repository root to regenerate `data/questions.json`. The website build applies the separate choice corrections and classifications to that data.
+
+The [upstream exam repository](https://github.com/youngflysky/KaoYanZhenTi-PDF) supplies the original papers. `sources/source-year-pages.json` maps years to page ranges in its combined PDF. The bundled scan contains pages 43–121 of that compilation.

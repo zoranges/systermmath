@@ -1,0 +1,135 @@
+"""Serve the versioned static Math I question bank."""
+
+import argparse
+import os
+import re
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from functools import partial
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+GZIP_PATHS = {
+    "/app.js",
+    "/assets/katex/katex.min.css",
+    "/bank.json",
+    "/catalog.json",
+    "/styles.css",
+}
+YEAR_PATH = re.compile(r"/(?:questions|practice)/[0-9]{4}\.json")
+
+
+def supports_gzip(path):
+    return path in GZIP_PATHS or YEAR_PATH.fullmatch(path) is not None
+
+
+class BankHandler(SimpleHTTPRequestHandler):
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".css": "text/css; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".woff2": "font/woff2",
+    }
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        )
+        path = urlsplit(self.path).path
+        if supports_gzip(path):
+            self.send_header("Vary", "Accept-Encoding")
+        cache = "public, max-age=3600" if path.startswith(("/images/", "/assets/")) else "no-cache"
+        self.send_header("Cache-Control", cache)
+        super().end_headers()
+
+    def list_directory(self, path):
+        self.send_error(404)
+        return None
+
+    def send_head(self):
+        path = urlsplit(self.path).path
+        translated_path = self.translate_path(self.path)
+        if translated_path.rstrip("/\\").lower().endswith(".gz"):
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return None
+        if not supports_gzip(path) or not self.accepts_gzip():
+            return super().send_head()
+        if not Path(translated_path).is_file():
+            return super().send_head()
+        try:
+            source = open(translated_path + ".gz", "rb")
+        except OSError:
+            return super().send_head()
+
+        try:
+            info = os.fstat(source.fileno())
+            last_modified = self.date_time_string(info.st_mtime)
+            if self.unmodified_since(info.st_mtime):
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("Last-Modified", last_modified)
+                self.end_headers()
+                source.close()
+                return None
+
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", self.guess_type(translated_path))
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(info.st_size))
+            self.send_header("Last-Modified", last_modified)
+            self.end_headers()
+        except Exception:
+            source.close()
+            raise
+        return source
+
+    def unmodified_since(self, file_mtime):
+        since = self.headers.get("If-Modified-Since")
+        if not since or "If-None-Match" in self.headers:
+            return False
+        try:
+            since = parsedate_to_datetime(since)
+        except (TypeError, IndexError, OverflowError, ValueError):
+            return False
+        if since.tzinfo is None:
+            since = since.replace(tzinfo=timezone.utc)
+        modified = datetime.fromtimestamp(file_mtime, timezone.utc).replace(microsecond=0)
+        return modified <= since
+
+    def accepts_gzip(self):
+        encodings = self.headers.get("Accept-Encoding", "").lower().split(",")
+        for entry in encodings:
+            name, _, parameters = entry.partition(";")
+            if name.strip() == "gzip":
+                weight = parameters.replace(" ", "").removeprefix("q=")
+                return not parameters or weight not in {"0", "0.0", "0.00", "0.000"}
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=5010)
+    parser.add_argument("--directory", type=Path, default=Path(__file__).with_name("site"))
+    args = parser.parse_args()
+    public = args.directory.resolve()
+    if not (public / "index.html").is_file() or not any(
+        (public / name).is_file() for name in ("catalog.json", "bank.json")
+    ):
+        parser.error("Site directory must contain index.html and either catalog.json or bank.json")
+    handler = partial(BankHandler, directory=str(public))
+    with ThreadingHTTPServer((args.bind, args.port), handler) as server:
+        print(f"Serving question bank on {args.bind}:{args.port}", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,14 @@
+% The left branch remains above the axis. The right branch crosses it twice.
+\begin{tikzpicture}[x=0.017cm,y=0.017cm,line cap=round,line join=round]
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (-85,0) -- (106,0) node[right,inner sep=1pt] {$x$};
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (0,-79) -- (0,112) node[right,inner sep=1pt] {$y$};
+  \node[below left,inner sep=1.2pt] at (0,0) {$O$};
+  \draw[line width=.72pt]
+    (-79,9) .. controls (-55,10) and (-34,21) .. (-22,36)
+            .. controls (-13,48) and (-10,65) .. (-9,80);
+  \draw[line width=.72pt]
+    (8,78) .. controls (19,44) and (33,11) .. (42,0)
+           .. controls (60,-24) and (75,-16) .. (86,50);
+\end{tikzpicture}

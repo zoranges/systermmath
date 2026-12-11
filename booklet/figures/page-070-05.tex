@@ -1,0 +1,19 @@
+% 2009, question 3, option C.
+\begin{tikzpicture}[x=.83cm,y=.83cm,line cap=round,line join=round]
+  \path[use as bounding box] (-2.12,-1.95) rectangle (3.77,2.97);
+  \draw[-{Stealth[length=2.9mm,width=2.4mm]},line width=.68pt] (-2.05,0)--(3.74,0);
+  \draw[-{Stealth[length=2.9mm,width=2.4mm]},line width=.68pt] (0,-1.87)--(0,2.90);
+  \node[anchor=north east,inner sep=0pt] at (3.66,-.12) {$x$};
+  \node[anchor=north east,inner sep=1pt] at (-.14,2.90) {$F(x)$};
+  \node[anchor=north east,inner sep=1pt] at (-.06,-.08) {$O$};
+  \foreach \tick in {-1,1,2,3} {
+    \draw[line width=.62pt] (\tick,0)--(\tick,.10);
+    \node[below,inner sep=1.4pt] at (\tick,0) {$\tick$};
+  }
+  \draw[line width=.62pt] (0,-1)--(.10,-1) (0,1)--(.10,1);
+  \node[left,inner sep=1.4pt] at (0,1) {$1$};
+  \draw[line width=.79pt] (-1,0)--(0,1)
+    .. controls (.27,.76) and (.77,.33) .. (1,.33)
+    .. controls (1.35,.33) and (1.76,1.18) .. (2,1.63)
+    --(3.05,1.63);
+\end{tikzpicture}

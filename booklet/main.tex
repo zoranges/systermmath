@@ -1,0 +1,210 @@
+\documentclass[UTF8,a4paper,11pt,fontset=fandol,scheme=chinese]{ctexart}
+\usepackage[top=23mm,bottom=23mm,left=22mm,right=22mm,headheight=22pt,headsep=5mm,footskip=12mm]{geometry}
+\input{type-settings}
+\usepackage{graphicx,needspace,enumitem}
+\usepackage{longtable,booktabs,array,calc}
+\usepackage{fancyhdr,xcolor,tikz}
+\usetikzlibrary{arrows.meta,patterns,calc,intersections,decorations.pathmorphing}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\definecolor{ExamInk}{HTML}{182321}
+\definecolor{ExamAccent}{HTML}{254D43}
+\definecolor{ExamMuted}{HTML}{4D605B}
+\definecolor{ExamRule}{HTML}{BECBC6}
+\definecolor{ExamTint}{HTML}{EDF3F0}
+
+\hypersetup{
+  pdftitle={考研数学一历年真题},
+  pdfsubject={2000—2022 年试卷题目},
+  bookmarksopen=true,
+  bookmarksnumbered=false
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{.42em plus .10em}
+\setlength{\emergencystretch}{2em}
+\linespread{1.17}
+\renewcommand{\arraystretch}{1.16}
+\setlength{\arraycolsep}{.36em}
+\allowdisplaybreaks[1]
+\raggedbottom
+\clubpenalty=8000
+\widowpenalty=8000
+\setlist[enumerate]{leftmargin=2.4em,labelsep=.52em,itemsep=.36em,topsep=.18em,parsep=.24em,
+  font=\sffamily\bfseries\color{ExamAccent}}
+\setlist[enumerate,2]{leftmargin=2.2em,itemsep=.18em}
+\providecommand{\tightlist}{\setlength{\itemsep}{.25em}\setlength{\parskip}{0pt}}
+
+\fancypagestyle{exam}{%
+  \fancyhf{}%
+  \fancyhead[L]{\footnotesize\sffamily\color{ExamMuted}考研数学一历年真题}%
+  \fancyhead[R]{\footnotesize\sffamily\color{ExamAccent}\leftmark}%
+  \fancyfoot[R]{\footnotesize\sffamily\color{ExamMuted}\thepage}%
+  \renewcommand{\headrulewidth}{.35pt}%
+  \renewcommand{\headrule}{\hbox to\headwidth{\color{ExamRule}\leaders\hrule height\headrulewidth\hfill}}%
+}
+\pagestyle{empty}
+
+\newcommand{\ExamYear}[1]{%
+  \clearpage
+  \setlength{\parskip}{.42em plus .10em}%
+  \linespread{1.17}\selectfont
+  \ifnum#1=2008\relax
+    \setlength{\parskip}{.29em plus .08em}%
+    \linespread{1.14}\selectfont
+  \fi
+  \pagestyle{exam}%
+  \markboth{#1 年试卷}{#1 年试卷}%
+  \phantomsection
+  \label{exam-year:#1}%
+  \addcontentsline{toc}{section}{#1 年}%
+  \noindent
+  \begin{minipage}[b]{.29\linewidth}
+    {\fontsize{39}{42}\selectfont\sffamily\bfseries\color{ExamAccent}#1\par}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{.68\linewidth}
+    {\footnotesize\sffamily\color{ExamMuted}全国硕士研究生招生考试\par}
+    {\LARGE\sffamily\bfseries\color{ExamInk}数学一\par}
+  \end{minipage}\par
+  \vspace{.55em}%
+  {\color{ExamAccent}\hrule height .7pt}%
+  \vspace{.8em}%
+}
+
+\newcommand{\ExamSubject}[2]{%
+  \par\addvspace{.85em}\Needspace{5\baselineskip}%
+  \noindent\begingroup\setlength{\fboxsep}{6pt}%
+  \colorbox{ExamTint}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+    {\large\sffamily\bfseries\color{ExamAccent}#1\par}%
+    \if\relax\detokenize{#2}\relax\else
+      \vspace{.14em}{\small\color{ExamMuted}#2\par}%
+    \fi}}\endgroup\par\nobreak\vspace{.3em}%
+}
+
+\newcommand{\ExamSolution}[2]{%
+  \par\addvspace{.65em}\Needspace{3\baselineskip}%
+  {\sffamily\bfseries\color{ExamAccent}#1}\enspace
+  {\small\color{ExamMuted}#2}\par\nobreak\vspace{.1em}%
+}
+\newcommand{\ExamSection}[1]{\ExamSubject{#1}{}}
+\newcommand{\ExamBlank}[2]{\mbox{#1\kern.65em#2}}
+\newcommand{\ExamFill}{\mbox{\rule[-.34ex]{3em}{.4pt}}}
+\newcommand{\ExamLead}[1]{%
+  \par\Needspace{2\baselineskip}%
+  \hangindent=2.4em\hangafter=1\relax
+  \noindent\makebox[2.4em][l]{\sffamily\bfseries\color{ExamAccent}#1}%
+}
+
+\newcommand{\examoptionlabel}[1]{\hfil\sffamily\bfseries\color{ExamAccent}#1}
+\newenvironment{examchoices}{%
+  \begin{list}{}{%
+    \setlength{\leftmargin}{2.6em}%
+    \setlength{\labelwidth}{1.9em}%
+    \setlength{\labelsep}{.7em}%
+    \setlength{\topsep}{.2em}%
+    \setlength{\itemsep}{.24em}%
+    \setlength{\parsep}{.14em}%
+    \let\makelabel\examoptionlabel}%
+}{\end{list}}
+\newsavebox{\examchoicegroupbox}
+\NewDocumentEnvironment{examchoicegroup}{+b}{%
+  \par
+  \sbox{\examchoicegroupbox}{\begin{minipage}{\linewidth}\begin{examchoices}#1\end{examchoices}\end{minipage}}%
+  \ifdim\dimexpr\ht\examchoicegroupbox+\dp\examchoicegroupbox\relax>.39\textheight
+    \begin{examchoices}#1\end{examchoices}%
+  \else
+    \Needspace{\dimexpr\ht\examchoicegroupbox+\dp\examchoicegroupbox+.25\baselineskip\relax}%
+    \noindent\usebox{\examchoicegroupbox}\par
+  \fi
+}{}
+
+\newsavebox{\examchoiceA}
+\newsavebox{\examchoiceB}
+\newsavebox{\examchoiceC}
+\newsavebox{\examchoiceD}
+\newcount\examchoiceslot
+\newif\ifexamchoicesfit
+\newcommand{\exammeasurechoice}[3]{%
+  \sbox{#1}{{\sffamily\bfseries\color{ExamAccent}#2}\enspace#3}%
+  \ifdim\wd#1>.47\linewidth\examchoicesfitfalse\fi}
+\NewDocumentEnvironment{examshortchoices}{+b}{%
+  \par\begingroup
+  \examchoiceslot=0\relax\examchoicesfittrue
+  \def\ExamChoice##1##2{%
+    \advance\examchoiceslot by1\relax
+    \ifcase\examchoiceslot\or
+      \exammeasurechoice\examchoiceA{##1}{##2}\or
+      \exammeasurechoice\examchoiceB{##1}{##2}\or
+      \exammeasurechoice\examchoiceC{##1}{##2}\or
+      \exammeasurechoice\examchoiceD{##1}{##2}\fi}%
+  #1%
+  \ifexamchoicesfit
+    \Needspace{3\baselineskip}%
+    \vbox{\hbox to\linewidth{\makebox[.50\linewidth][l]{\usebox\examchoiceA}\usebox\examchoiceB\hfil}%
+      \smallskip\hbox to\linewidth{\makebox[.50\linewidth][l]{\usebox\examchoiceC}\usebox\examchoiceD\hfil}}%
+    \par\smallskip
+  \else
+    \def\ExamChoice##1##2{\item[##1] ##2}%
+    \begin{examchoicegroup}#1\end{examchoicegroup}%
+  \fi
+  \endgroup
+}{}
+
+\newsavebox{\examvectornatural}
+\newsavebox{\examvectorwidth}
+\newcommand{\examvectorfit}[3]{%
+  \sbox{\examvectornatural}{\input{#3}}%
+  \sbox{\examvectorwidth}{\resizebox{#1}{!}{\usebox{\examvectornatural}}}%
+  \ifdim\dimexpr\ht\examvectorwidth+\dp\examvectorwidth\relax>#2\relax
+    \resizebox*{!}{#2}{\usebox{\examvectornatural}}%
+  \else
+    \usebox{\examvectorwidth}%
+  \fi}
+\NewDocumentCommand{\ExamImage}{O{.72\linewidth} m}{%
+  \par\smallskip
+  {\centering\examvectorfit{#1}{.30\textheight}{#2}\par}%
+  \smallskip}
+\newcommand{\examgraphoption}[2]{%
+  \begin{minipage}[t]{.24\linewidth}
+    \centering
+    \vbox to 30mm{\vfil\hbox to \linewidth{\hfil\examvectorfit{\linewidth}{30mm}{#2}\hfil}\vfil}%
+    \par\smallskip{\small\sffamily\bfseries\color{ExamAccent}(#1)}%
+  \end{minipage}}
+\NewDocumentCommand{\ExamGraphOptions}{mmmm}{%
+  \par\Needspace{38mm}\smallskip
+  \noindent\examgraphoption{A}{#1}\hfill\examgraphoption{B}{#2}\hfill%
+  \examgraphoption{C}{#3}\hfill\examgraphoption{D}{#4}\par\smallskip}
+
+\newcommand{\ExamIndexEntry}[1]{%
+  \noindent\hyperref[exam-year:#1]{\makebox[\linewidth][l]{%
+    {\sffamily\bfseries\color{ExamAccent}#1}\,年\hfill
+    {\sffamily\color{ExamMuted}\pageref*{exam-year:#1}}}}\par
+  \vspace{.09em}{\color{ExamRule}\hrule height .28pt}\vspace{.09em}%
+}
+
+\begin{document}
+\color{ExamInk}
+{\color{ExamAccent}\hrule height 1.2pt}
+\vspace{2.3em}
+{\sffamily\color{ExamMuted}全国硕士研究生招生考试\par}
+\vspace{.5em}
+{\fontsize{34}{43}\selectfont\sffamily\bfseries\color{ExamInk}考研数学一\par}
+{\Large\sffamily\color{ExamAccent}历年真题\par}
+\vspace{.65em}
+{\large\sffamily\bfseries\color{ExamAccent}2000--2022 年}%
+\enspace{\small\color{ExamMuted}23 套 · 519 道大题}\par
+\vspace{2em}
+{\Large\sffamily\bfseries\color{ExamInk}年份索引\par}
+\smallskip
+\input{year-index.tex}
+\vspace{1.65em}
+{\color{ExamRule}\hrule height .45pt}
+\medskip
+{\small\color{ExamMuted}
+  来源：\href{https://github.com/youngflysky/KaoYanZhenTi-PDF}{youngflysky/KaoYanZhenTi-PDF}，合订本第 43--121 页。\par
+  \smallskip
+  \textbf{底本校勘}\par
+  \input{source-notes.tex}
+  \par}
+\input{papers.tex}
+\end{document}

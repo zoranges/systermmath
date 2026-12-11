@@ -1,0 +1,15 @@
+% The descending stretch in the right branch ends at a tangency to the x-axis.
+\begin{tikzpicture}[x=0.017cm,y=0.017cm,line cap=round,line join=round]
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (-83,0) -- (106,0) node[right,inner sep=1pt] {$x$};
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (0,-75) -- (0,112) node[right,inner sep=1pt] {$y$};
+  \node[below left,inner sep=1.2pt] at (0,0) {$O$};
+  \draw[line width=.72pt]
+    (-83,-44) .. controls (-62,-44) and (-39,-21) .. (-28,0)
+              .. controls (-12,28) and (-7,59) .. (-6,82);
+  \draw[line width=.72pt]
+    (7,-66) .. controls (8,-26) and (12,2) .. (19,21)
+            .. controls (31,46) and (47,0) .. (59,0)
+            .. controls (73,0) and (90,37) .. (100,65);
+\end{tikzpicture}

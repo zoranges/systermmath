@@ -1,0 +1,15 @@
+% 2015, question 1. The left branch is tangent to the x-axis.
+\begin{tikzpicture}[x=1.05cm,y=.98cm,line cap=round,line join=round]
+  \path[use as bounding box] (-3.62,-1.60) rectangle (3.58,3.55);
+  \draw[-{Stealth[length=3mm,width=2.5mm]},line width=.78pt] (-3.52,0)--(3.48,0);
+  \draw[-{Stealth[length=3mm,width=2.5mm]},line width=.78pt] (0,-1.56)--(0,3.46);
+  \node[anchor=north east,inner sep=1.2pt] at (3.45,-.08) {$x$};
+  \node[anchor=north east,inner sep=1.2pt] at (-.15,3.43) {$f''(x)$};
+  \node[anchor=north east,inner sep=1.2pt] at (-.10,-.08) {$O$};
+  \draw[line width=.78pt] (-2.61,1.48)
+    .. controls (-2.34,.63) and (-1.97,0) .. (-1.59,0)
+    .. controls (-1.02,0) and (-.65,1.41) .. (-.45,2.40);
+  \draw[line width=.78pt] (.27,-1.24)
+    .. controls (.28,-.37) and (.39,.17) .. (.55,.57)
+    .. controls (.80,1.30) and (1.27,1.91) .. (1.81,2.25);
+\end{tikzpicture}

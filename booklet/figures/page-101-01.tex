@@ -1,0 +1,52 @@
+% 2017, question 4. The vertical scale and curve shapes are schematic.
+\begin{tikzpicture}[x=.24cm,y=1.07cm,line cap=round,line join=round,
+    every node/.style={font=\large}]
+  \path[use as bounding box] (-3.1,-.70) rectangle (34.8,4.15);
+  \draw[-{Stealth[length=3mm,width=2.5mm]},line width=.76pt] (-2.4,0)--(34.6,0);
+  \draw[-{Stealth[length=3mm,width=2.5mm]},line width=.76pt] (0,-.66)--(0,4.06);
+  \node[anchor=north east,inner sep=1pt] at (34.75,-.19) {$t(\mathrm{s})$};
+  \node[anchor=west,inner sep=1pt] at (.8,3.97) {$v(\mathrm{m/s})$};
+  \node[anchor=north east,inner sep=1pt] at (-.12,-.09) {$O$};
+  \foreach \tick in {5,10,15,20,25,30} {
+    \draw[line width=.67pt] (\tick,0)--(\tick,.14);
+    \node[below,inner sep=1.8pt] at (\tick,0) {$\tick$};
+  }
+
+  % Follow the solid curve to the right, then the dotted curve back to
+  % the origin of the first shaded area. The clip keeps all hatching exact.
+  \begin{scope}
+    \clip (0,2.15)
+      .. controls (2.2,2.74) and (4.9,3.11) .. (7.3,2.86)
+      .. controls (8.5,2.71) and (9.4,2.51) .. (10,2.35)
+      .. controls (11.8,1.99) and (14.6,1.58) .. (16.4,1.59)
+      .. controls (20.8,1.60) and (22.7,2.78) .. (25,3.24)
+      .. controls (26.6,3.58) and (28.15,3.97) .. (30,3.79)
+      --(30,3.06)
+      .. controls (28.22,3.06) and (26.85,3.02) .. (25,3.24)
+      .. controls (23.8,3.41) and (20.6,3.86) .. (18.0,3.80)
+      .. controls (14.5,3.76) and (13.2,3.10) .. (10,2.35)
+      .. controls (9.3,2.27) and (8.2,2.04) .. (7.0,1.91)
+      .. controls (4.6,1.71) and (2.7,1.70) .. (0,2.15) --cycle;
+    \foreach \hatch in {-6,-4.75,...,32} {
+      \draw[line width=.46pt] (\hatch,0)--++(10.5,5);
+    }
+  \end{scope}
+
+  \draw[line width=.62pt,densely dotted] (10,0)--(10,2.35) (25,0)--(25,3.24);
+  \draw[line width=.75pt] (30,0)--(30,3.79);
+  \draw[line width=.76pt] (0,2.15)
+    .. controls (2.2,2.74) and (4.9,3.11) .. (7.3,2.86)
+    .. controls (8.5,2.71) and (9.4,2.51) .. (10,2.35)
+    .. controls (11.8,1.99) and (14.6,1.58) .. (16.4,1.59)
+    .. controls (20.8,1.60) and (22.7,2.78) .. (25,3.24)
+    .. controls (26.6,3.58) and (28.15,3.97) .. (30,3.79);
+  \draw[line width=.68pt,densely dotted] (0,2.15)
+    .. controls (2.7,1.70) and (4.6,1.71) .. (7.0,1.91)
+    .. controls (8.2,2.04) and (9.3,2.27) .. (10,2.35)
+    .. controls (13.2,3.10) and (14.5,3.76) .. (18.0,3.80)
+    .. controls (20.6,3.86) and (23.8,3.41) .. (25,3.24)
+    .. controls (26.85,3.02) and (28.22,3.06) .. (30,3.06);
+  \node[fill=white,inner sep=1.1pt,font=\Large] at (4.9,2.42) {$10$};
+  \node[fill=white,inner sep=1.1pt,font=\Large] at (17.6,2.77) {$20$};
+  \node[fill=white,inner sep=.8pt,font=\Large] at (28.35,3.46) {$3$};
+\end{tikzpicture}

@@ -1,0 +1,18 @@
+% Three pairwise intersections with the same projected geometry as 2002 (C).
+\begin{tikzpicture}[x=.030cm,y=-.030cm,line width=.46pt,line cap=round,line join=round]
+  \coordinate (upper) at (102,52.5);
+  \coordinate (crossing) at (102,85);
+  \coordinate (left) at (51.5,129);
+  \coordinate (right) at (145.5,129);
+  \draw (left) -- (7.5,129) -- (7.5,96.5) -- (51.5,96.5)
+    -- (left) -- (right) -- (203,129) -- (203,95.5)
+    -- (145.5,95.5) -- (right);
+  \draw (90,96) -- (113,96);
+  \draw (64,9) -- (upper) -- (145.5,13.5) -- (145.5,46) -- (crossing)
+    -- (57.5,41.5) -- cycle;
+  \draw (upper) -- (crossing) -- (left) -- (26,151.5)
+    -- (26,129);
+  \draw (51.5,96.5) -- (82.5,67.5);
+  \draw (120.5,68.5) -- (145.5,95.5);
+  \draw (crossing) -- (right) -- (183.5,167) -- (189.5,146) -- (176,129);
+\end{tikzpicture}

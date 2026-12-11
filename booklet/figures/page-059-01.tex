@@ -1,0 +1,23 @@
+% Exact grid and tangent points come from the question.
+% The two Bezier segments reproduce the visible trace through (0,0) and (3,2).
+\begin{tikzpicture}[x=0.72cm,y=0.72cm,line cap=round,line join=round]
+  \draw[step=1,line width=.28pt] (0,0) grid (5,5);
+  \draw[-{Stealth[length=2.2mm,width=1.6mm]},line width=.55pt]
+    (-.43,0) -- (5.84,0) node[right,inner sep=1pt] {$x$};
+  \draw[-{Stealth[length=2.2mm,width=1.6mm]},line width=.55pt]
+    (0,-.37) -- (0,5.55) node[right,inner sep=1pt] {$y$};
+  \node[below left,inner sep=1.1pt] at (0,0) {$O$};
+  \foreach \tick in {1,2,3,4} {
+    \node[below,inner sep=1.8pt] at (\tick,0) {$\tick$};
+    \node[left,inner sep=1.8pt] at (0,\tick) {$\tick$};
+  }
+  \draw[line width=.48pt] (0,0) -- (2.30,4.60);
+  \draw[line width=.48pt] (1.68,4.64) -- (4,0);
+  \node[right,inner sep=1.7pt] at (2.32,4.45) {$l_1$};
+  \node[left,inner sep=1.8pt] at (1.65,4.45) {$l_2$};
+  \draw[line width=.7pt]
+    (0,0) .. controls (2,4) and (2.53,2.94) .. (3,2)
+          .. controls (3.18,1.64) and (3.43,1.14) .. (4.31,1.30);
+  \node[inner sep=1pt] at (1.24,1.32) {$C$};
+  \node[inner sep=1pt,font=\scriptsize] at (4.25,1.69) {$y=f(x)$};
+\end{tikzpicture}

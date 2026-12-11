@@ -1,0 +1,18 @@
+% The small triangle lies between the three pairwise intersections.
+\begin{tikzpicture}[x=.031cm,y=-.031cm,line width=.46pt,line cap=round,line join=round]
+  \coordinate (upper) at (97,48);
+  \coordinate (crossing) at (97,79.5);
+  \coordinate (left) at (47.5,121.5);
+  \coordinate (right) at (139.5,121.5);
+  \draw (left) -- (5.5,121.5) -- (5.5,90.5) -- (47.5,90.5)
+    -- (left) -- (right) -- (195,121.5) -- (195,89.5)
+    -- (139.5,89.5) -- (right);
+  \draw (85.5,89.5) -- (107.5,89.5);
+  \draw (61,6.5) -- (upper) -- (139.5,10.5) -- (139.5,42.5) -- (crossing)
+    -- (54,37) -- cycle;
+  \draw (upper) -- (crossing) -- (left) -- (24,143)
+    -- (24,121.5);
+  \draw (47.5,90.5) -- (79,62);
+  \draw (114.5,63.5) -- (139.5,89.5);
+  \draw (crossing) -- (right) -- (175.5,158) -- (182,137.5) -- (169,121.5);
+\end{tikzpicture}

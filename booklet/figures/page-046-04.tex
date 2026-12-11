@@ -1,0 +1,14 @@
+% Both branches cross the x-axis, with two crossings on the right.
+\begin{tikzpicture}[x=0.017cm,y=0.017cm,line cap=round,line join=round]
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (-84,0) -- (106,0) node[right,inner sep=1pt] {$x$};
+  \draw[-{Stealth[length=2.1mm,width=1.45mm]},line width=.6pt]
+    (0,-77) -- (0,112) node[right,inner sep=1pt] {$y$};
+  \node[below left,inner sep=1.2pt] at (0,0) {$O$};
+  \draw[line width=.72pt]
+    (-84,-42) .. controls (-63,-41) and (-42,-23) .. (-28,0)
+              .. controls (-13,27) and (-9,54) .. (-7,84);
+  \draw[line width=.72pt]
+    (8,80) .. controls (19,44) and (36,10) .. (44,0)
+           .. controls (61,-24) and (77,-15) .. (87,51);
+\end{tikzpicture}

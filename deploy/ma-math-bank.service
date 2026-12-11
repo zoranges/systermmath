@@ -1,0 +1,24 @@
+[Unit]
+Description=Mathematics I Topic Bank
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+WorkingDirectory=/srv/ma
+BindReadOnlyPaths=/root/work/ma:/srv/ma
+ExecStart=/usr/bin/python3 -I /srv/ma/server.py --bind 0.0.0.0 --port 5010 --directory /srv/ma/site
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

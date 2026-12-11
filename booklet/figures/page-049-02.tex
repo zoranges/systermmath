@@ -1,0 +1,11 @@
+% A vertical plane and two oblique planes sharing the same central point.
+\begin{tikzpicture}[x=.032cm,y=-.032cm,line width=.46pt,line cap=round,line join=round]
+  \coordinate (center) at (71.5,70);
+  \draw (71.5,3.5) -- (124,3.5) -- (124,20.5);
+  \draw (124,117) -- (124,137) -- (71.5,137) -- (center);
+  \draw (71.5,3.5) -- (center);
+  \draw (71.5,18.5) -- (59,8.5) -- (2,8.5) -- (center)
+    -- (138,128.5) -- (193.5,128.5) -- (193.5,127) -- (131,70);
+  \draw (71.5,118) -- (58.5,133.5) -- (13.5,123)
+    -- (center) -- (132,13.5) -- (182.5,13.5) -- (131,70) -- (center);
+\end{tikzpicture}

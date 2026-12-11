@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+.venv/
+data/question-digest-*.txt
+data/katex-smoke.json
+data/math-render-warnings.json
+booklet/*.aux
+booklet/*.log
+booklet/*.out
+booklet/*.toc
+booklet/main.pdf

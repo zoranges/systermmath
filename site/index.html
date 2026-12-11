@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="按 2026 年考试大纲浏览 2000—2022 年考研数学一真题，练习历年选择题。">
+  <meta name="theme-color" content="#f6f5ef">
+  <title>考研数学一历年真题库</title>
+  <link rel="stylesheet" href="./assets/katex/katex.min.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#browse">跳到主要内容</a>
+
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="wordmark" href="./" aria-label="数学一题库首页">
+        <span class="book-mark" aria-hidden="true"></span>
+        <span>数学一题库</span>
+      </a>
+      <nav class="mode-nav" aria-label="题库功能">
+        <a class="mode-link" id="matrix-mode" href="./" data-mode="matrix" aria-current="page">
+          <span class="mode-icon matrix-icon" aria-hidden="true"></span>
+          考点矩阵
+        </a>
+        <a class="mode-link" id="browse-mode" href="?mode=browse" data-mode="browse">
+          <span class="mode-icon browse-icon" aria-hidden="true"></span>
+          历年真题
+        </a>
+        <a class="mode-link" id="practice-mode" href="?mode=practice" data-mode="practice">
+          <span class="mode-icon practice-icon" aria-hidden="true"></span>
+          选择题练习
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="workspace" id="browse" tabindex="-1">
+    <section class="introduction" aria-labelledby="page-title">
+      <h1 id="page-title">考研数学一历年真题</h1>
+      <p class="edition-line">
+        <span id="edition-data" hidden><span id="year-range"></span> 年真题<span id="bank-total" hidden></span></span>
+        <span><span id="edition-year">2026</span> 年考试大纲</span>
+      </p>
+    </section>
+
+    <aside class="syllabus" id="syllabus" aria-labelledby="syllabus-title" hidden>
+      <div class="syllabus-inner">
+        <div class="syllabus-header">
+          <h2 id="syllabus-title">大纲分类</h2>
+          <button class="syllabus-toggle" id="syllabus-toggle" type="button" aria-controls="scope-nav" aria-expanded="false">
+            选择分类 <span class="chevron" aria-hidden="true"></span>
+          </button>
+        </div>
+        <nav id="scope-nav" aria-label="考试大纲分类"></nav>
+      </div>
+    </aside>
+
+    <section id="topic-overview" class="topic-overview" aria-labelledby="topic-overview-title" hidden>
+      <div class="matrix-heading">
+        <div>
+          <h2 id="topic-overview-title" tabindex="-1">历年考点分布</h2>
+          <p id="matrix-description">每格显示该年份的考点题量。选择数字可查看对应真题。</p>
+        </div>
+        <div class="matrix-legend" role="img" aria-label="颜色由浅到深表示题量由少到多">
+          <span aria-hidden="true">少</span>
+          <span class="matrix-key" data-density="1" aria-hidden="true"></span>
+          <span class="matrix-key" data-density="2" aria-hidden="true"></span>
+          <span class="matrix-key" data-density="3" aria-hidden="true"></span>
+          <span class="matrix-key" data-density="4" aria-hidden="true"></span>
+          <span aria-hidden="true">多</span>
+        </div>
+      </div>
+      <div id="topic-matrix" class="matrix-scroll" tabindex="0" role="region" aria-label="历年考点题量矩阵" aria-describedby="matrix-description"></div>
+    </section>
+
+    <section class="browser" id="question-browser" aria-labelledby="results-title">
+      <div class="results-heading">
+        <h2 id="results-title" tabindex="-1">全部真题</h2>
+        <div class="results-meta">
+          <p id="practice-progress" class="practice-progress" role="status" hidden></p>
+          <p id="result-count" class="result-count" role="status"></p>
+        </div>
+      </div>
+
+      <details class="syllabus-note" id="syllabus-note" hidden>
+        <summary>大纲考试要点 <span class="chevron" aria-hidden="true"></span></summary>
+        <p id="syllabus-summary"></p>
+        <p id="syllabus-pages" class="syllabus-pages"></p>
+      </details>
+
+      <form class="filters" id="filters" role="search" aria-label="筛选真题" hidden>
+        <label class="field search-field">
+          <span>搜索</span>
+          <span class="search-input">
+            <span class="search-mark" aria-hidden="true"></span>
+            <input id="search" type="search" name="q" placeholder="题干、考点或题号" autocomplete="off">
+          </span>
+        </label>
+        <label class="field">
+          <span>年份</span>
+          <select id="year" name="year">
+            <option value="">所有年份</option>
+          </select>
+        </label>
+        <label class="field kind-field">
+          <span>题型</span>
+          <select id="kind" name="kind">
+            <option value="">所有题型</option>
+            <option value="choice">选择题</option>
+            <option value="fill">填空题</option>
+            <option value="written">解答题</option>
+          </select>
+        </label>
+        <button type="button" id="clear-filters" class="text-button clear-filters" hidden>清除筛选</button>
+      </form>
+
+      <div id="main-status" class="main-status" role="status" hidden></div>
+      <section id="paper-archive" class="paper-archive" aria-labelledby="paper-archive-title" hidden>
+        <h3 id="paper-archive-title">按年份查阅</h3>
+        <ul id="paper-years" class="paper-years"></ul>
+      </section>
+      <section id="practice-reader" class="practice-reader" hidden></section>
+      <ul class="question-list" id="question-list" aria-label="真题列表" hidden></ul>
+      <nav id="pagination" class="pagination" aria-label="真题列表分页" hidden></nav>
+      <p class="visually-hidden" id="copy-status" role="status" aria-live="polite"></p>
+      <noscript><p class="main-status">请在浏览器中启用 JavaScript 来浏览真题。</p></noscript>
+    </section>
+  </main>
+</body>
+</html>

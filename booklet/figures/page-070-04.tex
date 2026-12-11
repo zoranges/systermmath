@@ -1,0 +1,25 @@
+% 2009, question 3, stem. The endpoint markers are part of the original plot.
+\begin{tikzpicture}[x=.83cm,y=.83cm,line cap=round,line join=round]
+  \path[use as bounding box] (-2.12,-1.88) rectangle (3.85,3.21);
+  \draw[-{Stealth[length=2.9mm,width=2.4mm]},line width=.68pt] (-2.05,0)--(3.80,0);
+  \draw[-{Stealth[length=2.9mm,width=2.4mm]},line width=.68pt] (0,-1.78)--(0,3.13);
+  \node[anchor=north east,inner sep=0pt] at (3.69,-.13) {$x$};
+  \node[anchor=north east,inner sep=1pt] at (-.15,3.11) {$f(x)$};
+  \node[anchor=north east,inner sep=1pt] at (-.06,-.09) {$O$};
+  \foreach \tick in {-1,1,2,3} {
+    \draw[line width=.62pt] (\tick,0)--(\tick,.10);
+    \node[below,inner sep=1.4pt] at (\tick,0) {$\tick$};
+  }
+  \draw[line width=.62pt] (0,-1)--(.11,-1) (0,2)--(.11,2);
+  \node[left,inner sep=1.5pt] at (0,2) {$2$};
+  \node[below left,inner sep=1.2pt] at (0,.97) {$1$};
+  \node[left,inner sep=1.5pt] at (0,-1) {$-1$};
+  \draw[line width=.58pt,densely dotted] (-1,0)--(-1,1) (2,0)--(2,2);
+  \draw[line width=.79pt] (-1,1)--(0,1);
+  \draw[line width=.79pt] (0,-1)
+    .. controls (.44,-.78) and (.89,-.53) .. (1.03,0)
+    .. controls (1.22,.92) and (1.60,1.72) .. (2,2);
+  \draw[line width=.79pt] (2,0)--(3,0);
+  \draw[line width=.70pt,fill=white] (0,1) circle[radius=1.22pt]
+    (2,0) circle[radius=1.22pt];
+\end{tikzpicture}

@@ -1,0 +1,869 @@
+"use strict";
+
+import { buildPaperArchive, buildTopicMatrix } from "./library.js";
+
+const PAGE_SIZE = 20;
+const CHOICE_LETTERS = ["A", "B", "C", "D"];
+const ATTEMPTS_KEY = "math-i-practice-v1";
+const kinds = {
+  choice: "选择题",
+  fill: "填空题",
+  written: "解答题",
+};
+
+const byId = (id) => document.getElementById(id);
+const ui = {
+  matrixMode: byId("matrix-mode"),
+  browseMode: byId("browse-mode"),
+  practiceMode: byId("practice-mode"),
+  overview: byId("topic-overview"),
+  matrix: byId("topic-matrix"),
+  questionBrowser: byId("question-browser"),
+  paperArchive: byId("paper-archive"),
+  paperYears: byId("paper-years"),
+  practiceReader: byId("practice-reader"),
+  practiceProgress: byId("practice-progress"),
+  editionYear: byId("edition-year"),
+  editionData: byId("edition-data"),
+  yearRange: byId("year-range"),
+  bankTotal: byId("bank-total"),
+  syllabus: byId("syllabus"),
+  syllabusToggle: byId("syllabus-toggle"),
+  scopeNav: byId("scope-nav"),
+  resultsTitle: byId("results-title"),
+  resultCount: byId("result-count"),
+  syllabusNote: byId("syllabus-note"),
+  syllabusSummary: byId("syllabus-summary"),
+  syllabusPages: byId("syllabus-pages"),
+  filters: byId("filters"),
+  search: byId("search"),
+  year: byId("year"),
+  kind: byId("kind"),
+  clearFilters: byId("clear-filters"),
+  mainStatus: byId("main-status"),
+  list: byId("question-list"),
+  pagination: byId("pagination"),
+  copyStatus: byId("copy-status"),
+};
+
+const topics = new Map();
+const subjects = new Map();
+const scopeLinks = new Map();
+const subjectMenus = new Map();
+const openQuestions = new Set();
+const previews = new Map();
+const yearRequests = new Map();
+const attempts = readAttempts();
+let questions = [];
+let years = [];
+let state;
+let activePracticeId;
+
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = value;
+  return node;
+}
+
+function normalize(value) {
+  return String(value ?? "").normalize("NFKC").toLowerCase().replace(/[‐‑–—−]/gu, "-").trim();
+}
+
+function readAttempts() {
+  try {
+    const value = JSON.parse(localStorage.getItem(ATTEMPTS_KEY));
+    return new Map(Object.entries(value ?? {}).filter(([id, attempt]) => (
+      /^\d{4}-\d+$/u.test(id) && CHOICE_LETTERS.includes(attempt?.option) && typeof attempt.correct === "boolean"
+    )));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveAttempt(id, attempt) {
+  if (attempt) attempts.set(id, attempt);
+  else attempts.delete(id);
+  try {
+    localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(Object.fromEntries(attempts)));
+  } catch {
+    // The current page can still grade answers when persistent storage is unavailable.
+  }
+  updatePracticeProgress();
+}
+
+function makeUrl(filters, questionId) {
+  const url = new URL(location.pathname, location.origin);
+  if (filters.mode && filters.mode !== "matrix") url.searchParams.set("mode", filters.mode);
+  for (const key of ["scope", "q", "year", "kind"]) {
+    if (filters[key]) url.searchParams.set(key, filters[key]);
+  }
+  if (filters.page > 1) url.searchParams.set("page", filters.page);
+  if (questionId) url.hash = 'q-' + questionId;
+  return url;
+}
+
+function readUrl() {
+  const params = new URLSearchParams(location.search);
+  const scope = params.get("scope") || "";
+  const year = Number(params.get("year"));
+  const kind = params.get("kind");
+  const page = Number(params.get("page"));
+  const target = /^#q-(\d{4}-\d+)$/u.exec(location.hash)?.[1];
+  const requestedMode = params.get("mode");
+  const hasBrowseContext = target || ["scope", "q", "year", "kind", "page"].some(key => params.has(key));
+  let mode = hasBrowseContext ? "browse" : "matrix";
+  if (requestedMode === "practice" || requestedMode === "browse") mode = requestedMode;
+  else if (requestedMode === "matrix" && !target) mode = "matrix";
+  activePracticeId = target;
+  state = {
+    mode,
+    scope: topics.has(scope) || subjects.has(scope) ? scope : "",
+    q: params.get("q") || "",
+    year: years.includes(year) ? year : "",
+    kind: mode === "browse" && Object.hasOwn(kinds, kind) ? kind : "",
+    page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+  };
+  render(target, Boolean(target));
+}
+
+function updateState(changes, { replace = false, focus = false, target } = {}) {
+  state = { ...state, page: 1, ...changes };
+  const retained = !target && state.mode === "practice" && matchingQuestions().some(question => question.id === activePracticeId);
+  const questionId = retained ? activePracticeId : target;
+  if (replace) history.replaceState(null, "", makeUrl(state, questionId));
+  else history.pushState(null, "", makeUrl(state, questionId));
+  render(questionId, Boolean(target));
+  if (focus) {
+    (state.mode === "matrix" ? byId("topic-overview-title") : ui.resultsTitle).focus();
+  }
+}
+
+function linkToBrowse(filters) {
+  const destination = { mode: "browse", scope: "", q: "", year: "", kind: "", ...filters };
+  const link = element("a");
+  link.href = makeUrl(destination);
+  link.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    updateState(destination, { focus: true });
+  });
+  return link;
+}
+function scopeLink(scope, label) {
+  const link = element("a", "scope-link");
+  link.append(element("span", "", label), element("span", "scope-count"));
+  link.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (scope && subjectMenus.has(scope)) setSubjectMenu(scope, true);
+    setMobileMenu(false);
+    updateState({ scope }, { focus: true });
+  });
+  scopeLinks.set(scope, link);
+  return link;
+}
+
+function chevron() {
+  const icon = element("span", "chevron");
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+}
+
+function setSubjectMenu(subjectId, expanded) {
+  const { toggle, list, label } = subjectMenus.get(subjectId);
+  toggle.setAttribute("aria-expanded", String(expanded));
+  toggle.setAttribute("aria-label", (expanded ? "收起" : "展开") + label + "考点");
+  list.hidden = !expanded;
+}
+
+function setMobileMenu(open) {
+  ui.syllabus.classList.toggle("menu-open", open);
+  ui.syllabusToggle.setAttribute("aria-expanded", String(open));
+}
+
+function buildScopeNav() {
+  const nav = element("ul", "scope-nav-list");
+  const all = element("li", "scope-total");
+  all.append(scopeLink("", "全部真题"));
+  nav.append(all);
+
+  for (const subject of subjects.values()) {
+    const item = element("li");
+    const row = element("div", "subject-row");
+    const toggle = element("button", "scope-toggle");
+    const list = element("ul", "topic-list");
+    list.id = "scope-topics-" + subject.id;
+    toggle.type = "button";
+    toggle.setAttribute("aria-controls", list.id);
+    toggle.append(chevron());
+    toggle.addEventListener("click", () => {
+      setSubjectMenu(subject.id, toggle.getAttribute("aria-expanded") !== "true");
+    });
+
+    subjectMenus.set(subject.id, { toggle, list, label: subject.label });
+    setSubjectMenu(subject.id, false);
+    row.append(scopeLink(subject.id, subject.label), toggle);
+
+    for (const topic of subject.topics) {
+      const topicItem = element("li");
+      topicItem.append(scopeLink(topic.id, topic.label));
+      list.append(topicItem);
+    }
+
+    item.append(row, list);
+    nav.append(item);
+  }
+
+  ui.scopeNav.replaceChildren(nav);
+}
+
+function updateScope() {
+  const topic = topics.get(state.scope);
+  const subject = subjects.get(state.scope);
+  const practice = state.mode === "practice";
+  const counts = new Map();
+  for (const question of questions) {
+    if (practice && question.kind !== "choice") continue;
+    for (const scope of ["", question.topic, question.subject]) {
+      counts.set(scope, (counts.get(scope) ?? 0) + 1);
+    }
+  }
+  const allLabel = practice ? "全部选择题" : "全部真题";
+  scopeLinks.get("").firstElementChild.textContent = allLabel;
+  for (const [scope, link] of scopeLinks) {
+    link.href = makeUrl({ ...state, scope, page: 1 });
+    link.lastElementChild.textContent = counts.get(scope) ?? 0;
+    if (state.scope === scope) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+
+  if (topic) setSubjectMenu(topic.subject, true);
+  if (subject) setSubjectMenu(subject.id, true);
+  ui.resultsTitle.textContent = topic?.label ?? subject?.label ?? allLabel;
+
+  const note = topic?.summary || "";
+  const pages = topic?.pages?.printed;
+  const pageRange = Array.isArray(pages) && pages.length
+    ? pages[0] + (pages[1] && pages[1] !== pages[0] ? "–" + pages[1] : "")
+    : "";
+
+  ui.syllabusNote.hidden = !note;
+  if (ui.syllabusSummary.textContent !== note) ui.syllabusNote.open = false;
+  ui.syllabusSummary.textContent = note;
+  ui.syllabusPages.textContent = pageRange ? "考试大纲第 " + pageRange + " 页" : "";
+  ui.syllabusPages.hidden = !pageRange;
+}
+
+function questionMatchesQuery(question, query) {
+  if (!query) return true;
+  const sourceLocator = /^(\d{4})\s*年?\s*\((\d{1,2})\)$/u.exec(query);
+  if (sourceLocator) {
+    return question.year === Number(sourceLocator[1]) && normalize(question.label) === "(" + Number(sourceLocator[2]) + ")";
+  }
+  const locator = /^(\d{4})\s*(?:年|[-/#:]|\s)\s*第?\s*\(?(\d{1,2})\)?\s*题?$/u.exec(query);
+  if (locator) return question.year === Number(locator[1]) && question.number === Number(locator[2]);
+  const number = /^第\s*(\d{1,2})\s*题$/u.exec(query);
+  if (number) return question.number === Number(number[1]);
+  return query.split(/\s+/u).every((part) => question.searchText.includes(part));
+}
+
+function matchingQuestions() {
+  const query = normalize(state.q);
+  return questions.filter((question) => (
+    (state.mode !== "practice" || question.kind === "choice") &&
+    (!state.scope || question.topic === state.scope || question.subject === state.scope) &&
+    (!state.year || question.year === state.year) &&
+    (!state.kind || question.kind === state.kind) &&
+    questionMatchesQuery(question, query)
+  ));
+}
+
+function updatePracticeProgress(matched = matchingQuestions()) {
+  ui.practiceProgress.hidden = state.mode !== "practice";
+  if (ui.practiceProgress.hidden) return;
+  let answered = 0;
+  let correct = 0;
+  for (const question of matched) {
+    const attempt = attempts.get(question.id);
+    if (attempt) answered += 1;
+    if (attempt?.correct) correct += 1;
+  }
+  ui.practiceProgress.textContent = `已作答 ${answered} / ${matched.length} · 答对 ${correct}`;
+}
+
+function updateMode() {
+  const matrix = state.mode === "matrix";
+  const practice = state.mode === "practice";
+  document.body.classList.toggle("matrix-mode", matrix);
+  document.body.classList.toggle("practice-mode", practice);
+  ui.overview.hidden = !matrix;
+  ui.questionBrowser.hidden = matrix;
+  ui.syllabus.hidden = matrix;
+  ui.filters.hidden = matrix;
+  ui.kind.disabled = practice;
+  ui.matrixMode.href = makeUrl({ mode: "matrix" });
+  ui.browseMode.href = makeUrl({ ...state, mode: "browse", page: 1 });
+  ui.practiceMode.href = makeUrl({ ...state, mode: "practice", kind: "", page: 1 });
+  for (const [mode, link] of [["matrix", ui.matrixMode], ["browse", ui.browseMode], ["practice", ui.practiceMode]]) {
+    if (state.mode === mode) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+function clearFilters() {
+  updateState({ q: "", year: "", kind: "" });
+  ui.search.focus();
+}
+
+function setStatus(message, actionLabel, action) {
+  ui.mainStatus.hidden = !message;
+  ui.mainStatus.replaceChildren(element("p", "", message));
+  if (action) {
+    const button = element("button", "text-button", actionLabel);
+    button.type = "button";
+    button.addEventListener("click", action);
+    ui.mainStatus.append(button);
+  }
+}
+
+function render(target, focusQuestion) {
+  if (state.mode === "matrix") {
+    updateMode();
+    return;
+  }
+  let matched = matchingQuestions();
+
+  if (target) {
+    const found = questions.find((question) => question.id === target);
+    if (found) {
+      if (!matched.includes(found)) {
+        const mode = found.kind === "choice" ? state.mode : "browse";
+        state = { mode, scope: found.topic, q: "", year: "", kind: "", page: 1 };
+        matched = matchingQuestions();
+      }
+      if (state.mode === "browse") {
+        state.page = Math.floor(matched.indexOf(found) / PAGE_SIZE) + 1;
+        openQuestions.add(found.id);
+      }
+    } else {
+      target = undefined;
+    }
+  }
+
+  const pageCount = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+  state.page = Math.min(pageCount, state.page);
+  updateMode();
+  updateScope();
+  updatePracticeProgress(matched);
+  if (ui.search.value !== state.q) ui.search.value = state.q;
+  ui.year.value = state.year;
+  ui.kind.value = state.kind;
+  const filtered = Boolean(state.q || state.year || state.kind);
+  ui.clearFilters.hidden = !filtered;
+  ui.resultCount.textContent = "共 " + matched.length + " 题";
+
+  const practice = state.mode === "practice";
+  ui.paperArchive.hidden = practice || filtered || Boolean(state.scope || target) || state.page > 1;
+  ui.list.hidden = practice || matched.length === 0;
+  ui.practiceReader.hidden = !practice || matched.length === 0;
+  if (practice) {
+    ui.list.replaceChildren();
+    renderPagination(1);
+    renderPractice(matched, target, focusQuestion);
+  } else {
+    ui.practiceReader.replaceChildren();
+    const start = (state.page - 1) * PAGE_SIZE;
+    const page = matched.slice(start, start + PAGE_SIZE);
+    ui.list.replaceChildren(...page.map(questionRow));
+    renderPagination(pageCount);
+  }
+
+  if (matched.length) setStatus("");
+  else if (filtered) setStatus("没有符合当前条件的真题。", "清除筛选", clearFilters);
+  else {
+    const kind = practice ? "选择题" : "真题";
+    setStatus(`这个考点下暂无${kind}。`, `查看全部${kind}`, () => updateState({ scope: "" }, { focus: true }));
+  }
+
+  if (!practice && target && focusQuestion) {
+    requestAnimationFrame(() => {
+      const row = byId("q-" + target);
+      row?.scrollIntoView({ block: "start" });
+      row?.querySelector("summary")?.focus({ preventScroll: true });
+    });
+  }
+}
+
+function renderPractice(matched, target, focusQuestion) {
+  ui.practiceReader.replaceChildren();
+  if (!matched.length) {
+    activePracticeId = undefined;
+    return;
+  }
+  const matchingIndex = matched.findIndex(question => question.id === target);
+  const position = matchingIndex === -1 ? (state.page - 1) * PAGE_SIZE : matchingIndex;
+  const question = matched[position];
+  activePracticeId = question.id;
+
+  const questionLabel = item => `${item.year} 年 · 第 ${item.number} 题`;
+  const header = element("div", "practice-reader-header");
+  const heading = element("div", "practice-heading");
+  const title = element("h3", "practice-question-title", questionLabel(question));
+  title.id = "q-" + question.id;
+  title.tabIndex = -1;
+  heading.append(title, element("p", "practice-topic", topics.get(question.topic)?.label));
+
+  const nav = element("nav", "practice-navigation");
+  nav.setAttribute("aria-label", "练习题目导航");
+  const goTo = id => updateState({}, { target: id });
+  const previous = element("button", "page-button", "上一题");
+  const next = element("button", "page-button", "下一题");
+  previous.type = next.type = "button";
+  previous.disabled = position === 0;
+  next.disabled = position === matched.length - 1;
+  previous.addEventListener("click", () => goTo(matched[position - 1].id));
+  next.addEventListener("click", () => goTo(matched[position + 1].id));
+  const jump = element("label", "practice-jump");
+  const select = element("select", "practice-jump-select");
+  for (const [index, item] of matched.entries()) {
+    const option = element("option", "", `${index + 1}/${matched.length} · ${item.id}`);
+    option.value = item.id;
+    select.append(option);
+  }
+  select.value = question.id;
+  select.addEventListener("change", () => goTo(select.value));
+  jump.append(element("span", "visually-hidden", "跳到题目"), select);
+  nav.append(previous, jump, next);
+  header.append(heading, nav);
+
+  const body = element("div", "practice-content");
+  const status = element("p", "main-status", "正在加载题目…");
+  status.setAttribute("role", "status");
+  body.append(status);
+  ui.practiceReader.setAttribute("aria-labelledby", title.id);
+  ui.practiceReader.append(header, body);
+  const loadPracticeQuestion = async () => {
+    status.textContent = "正在加载题目…";
+    try {
+      const choice = await loadYearEntry("practice", question);
+      if (body.isConnected) body.replaceChildren(questionDetail(question, choice, true));
+    } catch {
+      if (!body.isConnected) return;
+      status.textContent = "题目加载失败，可以重试。";
+      const retry = element("button", "text-button", "重试");
+      retry.type = "button";
+      retry.addEventListener("click", loadPracticeQuestion);
+      status.append(" ", retry);
+    }
+  };
+  loadPracticeQuestion();
+
+  if (focusQuestion) {
+    requestAnimationFrame(() => {
+      if (!title.isConnected) return;
+      title.scrollIntoView({ block: "nearest" });
+      title.focus({ preventScroll: true });
+    });
+  }
+}
+
+async function loadYearEntry(dataset, question) {
+  const path = `./${dataset}/${question.year}.json`;
+  let request = yearRequests.get(path);
+  if (!request) {
+    request = fetch(path).then((response) => {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).catch((error) => {
+      yearRequests.delete(path);
+      throw error;
+    });
+    yearRequests.set(path, request);
+  }
+  const paper = await request;
+  const entry = paper?.[question.id];
+  if (!entry) {
+    yearRequests.delete(path);
+    throw new Error("Missing question " + question.id);
+  }
+  return entry;
+}
+
+function questionPreview(question, html) {
+  const cached = previews.get(question.id);
+  if (cached) return cached.cloneNode(true);
+  const preview = element("span", "question-preview");
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const stem = template.content.querySelector("p") || template.content.firstElementChild;
+  if (stem) {
+    for (const display of stem.querySelectorAll(".katex-display")) {
+      const formula = display.querySelector(".katex");
+      if (formula) display.replaceWith(formula);
+    }
+    for (const child of stem.querySelectorAll("figure, img, table, ol, ul")) child.remove();
+    for (const br of stem.querySelectorAll("br")) br.replaceWith(" ");
+    preview.append(...stem.childNodes);
+  }
+  if (!preview.textContent.trim()) preview.textContent = "展开查看题目";
+  previews.set(question.id, preview);
+  return preview.cloneNode(true);
+}
+
+function questionRow(question) {
+  const item = element("li");
+  item.id = "q-" + question.id;
+  const details = element("details", "question");
+  const summary = element("summary", "question-summary");
+  const number = element("span", "question-number");
+  const label = "第 " + question.number + " 题";
+  number.append(element("span", "question-year", question.year), element("span", "", label));
+
+  const summaryText = element("span", "question-summary-text");
+  const topic = topics.get(question.topic);
+  const metadata = [kinds[question.kind] ?? question.kind, topic?.label].filter(Boolean).join(" · ");
+  const meta = element("span", "question-metadata", metadata);
+  const cachedPreview = previews.get(question.id);
+  const preview = cachedPreview?.cloneNode(true) ?? element("span", "question-preview", "正在加载预览…");
+  summaryText.append(meta, preview);
+  if (!cachedPreview) {
+    loadYearEntry("questions", question).then((html) => {
+      if (item.isConnected) preview.replaceWith(questionPreview(question, html));
+    }, () => { preview.textContent = "展开查看题目"; });
+  }
+  const mark = element("span", "question-mark");
+  mark.setAttribute("aria-hidden", "true");
+  summary.append(number, summaryText, mark);
+  details.append(summary);
+  item.append(details);
+
+  const loadDetail = async () => {
+    if (details.children.length > 1) return;
+    const status = element("div", "question-detail");
+    const message = element("p", "", "正在加载题目…");
+    message.setAttribute("role", "status");
+    status.append(message);
+    details.append(status);
+    try {
+      const questionBody = await loadYearEntry("questions", question);
+      status.replaceWith(questionDetail(question, questionBody, false));
+      if (preview.isConnected && !cachedPreview) {
+        preview.replaceWith(questionPreview(question, questionBody));
+      }
+    } catch {
+      message.textContent = "题目加载失败，可以重试。";
+      const retry = element("button", "text-button", "重试");
+      retry.type = "button";
+      retry.addEventListener("click", () => {
+        status.remove();
+        loadDetail();
+      });
+      status.append(retry);
+    }
+  };
+  if (openQuestions.has(question.id)) {
+    loadDetail();
+    details.open = true;
+  }
+
+  details.addEventListener("toggle", () => {
+    if (details.open) {
+      loadDetail();
+      openQuestions.add(question.id);
+    } else {
+      openQuestions.delete(question.id);
+    }
+  });
+  return item;
+}
+
+function questionDetail(question, content, practice) {
+  const detail = element("div", "question-detail");
+  if (practice) {
+    detail.append(questionQuiz(question, content));
+  } else {
+    const body = element("div", "question-body");
+    body.innerHTML = content;
+    for (const diagram of body.querySelectorAll('img[alt=""]')) {
+      const option = diagram.previousElementSibling?.textContent.trim();
+      diagram.alt = /^\([A-D]\)$/u.test(option ?? "") ? "选项 " + option + " 的原卷插图" : "原卷插图";
+    }
+    detail.append(body);
+  }
+  const actions = element("div", "question-links");
+  if (question.label) actions.append(element("span", "", "原卷题号 " + question.label));
+  if (Number.isInteger(question.page) && question.page > 0) {
+    const source = element("a", "", "合订本第 " + question.page + " 页");
+    source.href = "./assets/exam-papers.pdf#page=" + question.page;
+    source.target = "_blank";
+    source.rel = "noopener";
+    actions.append(source);
+  }
+  if (!practice && question.kind === "choice") {
+    const link = element("a", "", "练习此题");
+    link.href = makeUrl({ ...state, mode: "practice", kind: "", page: 1 }, question.id);
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      updateState({ mode: "practice", kind: "" }, { target: question.id });
+    });
+    actions.append(link);
+  }
+
+  const related = [...new Set(question.related ?? [])]
+    .filter((id) => id !== question.topic && topics.has(id));
+  if (related.length) actions.append(element("span", "", "关联考点"));
+  for (const id of related) {
+    const link = element("a", "", topics.get(id).label);
+    link.href = makeUrl({ mode: practice ? "practice" : "browse", scope: id });
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      updateState({ scope: id, q: "", year: "", kind: "" }, { focus: true });
+    });
+    actions.append(link);
+  }
+
+  const copy = element("button", "text-button", "复制题目链接");
+  copy.type = "button";
+  copy.addEventListener("click", async () => {
+    const url = makeUrl({ mode: practice ? "practice" : "browse", scope: question.topic }, question.id);
+    const value = String(url);
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+        copied = true;
+      }
+    } catch {
+      // Clipboard permissions can differ between the public hostname and the local server.
+    }
+    if (!copied) {
+      let field = actions.querySelector(".copy-field");
+      if (!field) {
+        field = element("label", "copy-field");
+        const input = element("input");
+        input.readOnly = true;
+        input.value = value;
+        field.append(element("span", "", "题目链接"), input);
+        actions.append(field);
+      }
+      const input = field.querySelector("input");
+      input.select();
+      try { copied = document.execCommand("copy"); } catch { copied = false; }
+      if (copied) {
+        field.remove();
+        copy.focus();
+      } else {
+        input.focus();
+        input.select();
+      }
+    }
+
+    ui.copyStatus.textContent = copied ? "已复制题目链接。" : "题目链接已选中，可以手动复制。";
+    if (copied) {
+      copy.textContent = "已复制";
+      setTimeout(() => { copy.textContent = "复制题目链接"; }, 1800);
+    }
+  });
+  actions.append(copy);
+  detail.append(actions);
+  return detail;
+}
+
+function questionQuiz(question, choice) {
+  const form = element("form", "quiz");
+  const stem = element("div", "quiz-stem");
+  // All formula and option markup is generated from the local exam and solution sources.
+  stem.innerHTML = choice.stem;
+  for (const image of stem.querySelectorAll('img[alt=""]')) image.alt = "原卷插图";
+
+  const options = element("fieldset", "quiz-options");
+  options.append(element("legend", "visually-hidden", `第 ${question.number} 题，选择一个答案`));
+  const controls = CHOICE_LETTERS.map((letter, index) => {
+    const label = element("label", "quiz-option");
+    const input = element("input");
+    input.type = "radio";
+    input.name = "option";
+    input.value = letter;
+    const option = element("span", "quiz-option-content");
+    const template = document.createElement("template");
+    template.innerHTML = choice.options[index];
+    for (const paragraph of template.content.querySelectorAll("p")) {
+      const inline = element("span");
+      inline.append(...paragraph.childNodes);
+      paragraph.replaceWith(inline);
+    }
+    option.append(template.content);
+    for (const image of option.querySelectorAll('img[alt=""]')) image.alt = `选项 ${letter} 的原卷插图`;
+    label.append(input, element("span", "quiz-letter", letter), option);
+    options.append(label);
+    return { label, input };
+  });
+
+  const buttons = element("div", "quiz-buttons");
+  const submit = element("button", "quiz-submit", "提交答案");
+  submit.type = "submit";
+  const retry = element("button", "quiz-retry", "重做此题");
+  retry.type = "button";
+  buttons.append(submit, retry);
+  const result = element("p", "quiz-result");
+  result.setAttribute("role", "status");
+  result.tabIndex = -1;
+  const explanation = element("section", "quiz-explanation");
+  explanation.setAttribute("aria-labelledby", `explanation-${question.id}`);
+  form.append(stem, options, buttons, result, explanation);
+
+  const correctAnswer = choice.answers.join(" / ");
+
+  function applyAttempt() {
+    const attempt = attempts.get(question.id);
+    const answered = Boolean(attempt);
+    const correct = choice.answers.includes(attempt?.option);
+    for (const { label, input } of controls) {
+      input.checked = input.value === attempt?.option;
+      if (answered && choice.answers.includes(input.value)) label.dataset.state = "correct";
+      else if (answered && input.checked) label.dataset.state = "incorrect";
+      else delete label.dataset.state;
+    }
+    options.disabled = answered;
+    submit.hidden = answered;
+    submit.disabled = true;
+    retry.hidden = !answered;
+    result.hidden = !answered;
+    explanation.hidden = !answered;
+    if (answered) {
+      result.dataset.state = correct ? "correct" : "incorrect";
+      result.textContent = correct ? `答对了！正确答案是 ${correctAnswer}。` : `正确答案是 ${correctAnswer}，你选了 ${attempt.option}。`;
+      const title = element("h3", "quiz-explanation-title", "解题解析");
+      title.id = `explanation-${question.id}`;
+      const body = element("div", "quiz-explanation-body");
+      body.innerHTML = choice.explanation;
+      explanation.replaceChildren(title, body);
+      if (choice.sourceNote) explanation.append(element("p", "quiz-explanation-note", choice.sourceNote));
+    } else {
+      result.textContent = "";
+      explanation.replaceChildren();
+    }
+  }
+
+  options.addEventListener("change", () => { submit.disabled = false; });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const option = new FormData(form).get("option");
+    if (!CHOICE_LETTERS.includes(option)) return;
+    saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
+    applyAttempt();
+    result.focus({ preventScroll: true });
+  });
+  retry.addEventListener("click", () => {
+    saveAttempt(question.id, null);
+    applyAttempt();
+    controls[0].input.focus();
+  });
+  applyAttempt();
+  return form;
+}
+
+function renderPagination(count) {
+  ui.pagination.hidden = count <= 1;
+  if (count <= 1) {
+    ui.pagination.replaceChildren();
+    return;
+  }
+
+  const previous = element("button", "page-button", "上一页");
+  const next = element("button", "page-button", "下一页");
+  previous.type = next.type = "button";
+  previous.disabled = state.page === 1;
+  next.disabled = state.page === count;
+  previous.addEventListener("click", () => updateState({ page: state.page - 1 }, { focus: true }));
+  next.addEventListener("click", () => updateState({ page: state.page + 1 }, { focus: true }));
+  const current = element("span", "", "第 " + state.page + " / " + count + " 页");
+  ui.pagination.replaceChildren(previous, current, next);
+}
+
+function connectControls() {
+  for (const [link, mode] of [[ui.matrixMode, "matrix"], [ui.browseMode, "browse"], [ui.practiceMode, "practice"]]) {
+    link.addEventListener("click", (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      if (state.mode !== mode) {
+        const filters = mode === "matrix" ? { scope: "", q: "", year: "" } : {};
+        if (mode === "matrix") activePracticeId = undefined;
+        updateState({ ...filters, mode, kind: "" }, { focus: true });
+      }
+    });
+  }
+  ui.syllabusToggle.addEventListener("click", () => setMobileMenu(!ui.syllabus.classList.contains("menu-open")));
+  const search = () => {
+    if (state.q !== ui.search.value) updateState({ q: ui.search.value }, { replace: true });
+  };
+  ui.search.addEventListener("input", (event) => {
+    if (!event.isComposing) search();
+  });
+  ui.search.addEventListener("compositionend", search);
+  ui.filters.addEventListener("submit", (event) => {
+    event.preventDefault();
+    search();
+  });
+  ui.year.addEventListener("change", () => updateState({ year: Number(ui.year.value) || "" }));
+  ui.kind.addEventListener("change", () => updateState({ kind: ui.kind.value }));
+  ui.clearFilters.addEventListener("click", clearFilters);
+  window.addEventListener("popstate", readUrl);
+  window.addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#q-")) readUrl();
+  });
+}
+
+async function load() {
+  setStatus("正在加载真题…");
+  try {
+    const response = await fetch("./catalog.json");
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const bank = await response.json();
+    if (!bank.subjects?.length || !bank.questions?.length) throw new Error("Empty bank");
+
+    for (const subject of bank.subjects) {
+      subjects.set(subject.id, subject);
+      for (const topic of subject.topics) topics.set(topic.id, { ...topic, subject: subject.id });
+    }
+
+    questions = bank.questions.map((question) => {
+      const topic = topics.get(question.topic);
+      const subject = subjects.get(topic?.subject);
+      const related = (question.related ?? []).map((id) => topics.get(id)?.label).join(" ");
+      const searchText = normalize([
+        question.id, question.year + "年", "第" + question.number + "题", question.label,
+        question.text, kinds[question.kind], topic?.label, subject?.label, related,
+      ].join(" "));
+      return { ...question, subject: subject?.id, searchText };
+    }).sort((a, b) => b.year - a.year || a.number - b.number);
+
+    years = [...new Set(questions.map((question) => question.year))];
+    years.sort((a, b) => b - a);
+    const options = years.map((year) => {
+      const option = element("option", "", year + " 年");
+      option.value = year;
+      return option;
+    });
+    ui.year.replaceChildren(ui.year.options[0], ...options);
+
+    ui.editionYear.textContent = bank.edition;
+    ui.yearRange.textContent = years[years.length - 1] + "–" + years[0];
+    ui.bankTotal.textContent = questions.length + " 题";
+    ui.editionData.hidden = false;
+    buildScopeNav();
+    const library = { subjects: bank.subjects, questions, years, linkTo: linkToBrowse };
+    ui.matrix.replaceChildren(buildTopicMatrix(library));
+    ui.paperYears.replaceChildren(buildPaperArchive(library));
+    readUrl();
+    connectControls();
+  } catch (error) {
+    console.error("Could not load the question bank", error);
+    setStatus("题库加载失败，请重试。", "重新加载", load);
+  }
+}
+
+load();
