@@ -39,9 +39,9 @@ function draw(now) {
   lastFrame = now;
   const {x,y} = physics.displacement;
   const habitat = waterline.render(dt, elapsed, physics.displacement, paused);
-  school.render(elapsed, count, x, y, habitat);
+  school.render(elapsed, count, x + habitat.flowX * .35, y + habitat.flowY * .35, habitat);
   if (tide) {
-    try { tide.render(elapsed, x, y); }
+    try { tide.render(elapsed, x + habitat.flowX, y + habitat.flowY); }
     catch { tide = null; get('tide').hidden = true; }
   }
   if (!paused) requestFrame();

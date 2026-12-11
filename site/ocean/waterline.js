@@ -1,8 +1,17 @@
 // A rectangular tray covers the screen when it lies flat. As it stands up,
 // its free surface becomes a line perpendicular to the projected gravity.
 const SVG = 'http://www.w3.org/2000/svg';
-const flat = Object.freeze({ sx: 1, sy: 1, x: 0, y: 0 });
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+function advanceSpring(state, target, dt, damping, frequency) {
+  const offset = state.value - target;
+  const decay = Math.exp(-damping * dt);
+  const sine = Math.sin(frequency * dt), cosine = Math.cos(frequency * dt);
+  const velocity = state.velocity;
+  state.value = target + decay * (offset * cosine + (velocity + damping * offset) * sine / frequency);
+  state.velocity = decay * (velocity * cosine -
+    (damping * velocity + (damping ** 2 + frequency ** 2) * offset) * sine / frequency);
+}
 
 // Distance from the highest corner to the line which exposes a given area.
 // Projecting a rectangle onto a normal gives the sum of two uniform intervals.
@@ -44,50 +53,62 @@ export function createWaterline(stage) {
   edge.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden;display:none';
   const path = document.createElementNS(SVG, 'path');
   path.setAttribute('fill', 'none');
-  path.setAttribute('stroke', 'rgba(236,255,249,.9)');
-  path.setAttribute('stroke-width', '3.5');
+  path.setAttribute('stroke', 'rgba(230,255,250,.8)');
+  path.setAttribute('stroke-width', '4');
   path.setAttribute('stroke-linejoin', 'round');
   edge.append(path);
   stage.append(edge);
   let width = 1, height = 1;
-  const aim = { x: 0, y: 0 }, position = { x: 0, y: 0 }, speed = { x: 0, y: 0 };
-  let sampled = false, clipped = false;
+  const tilt = {value: 0, velocity: 0};
+  const angle = {value: 0, velocity: 0};
+  let targetTilt = 0, targetAngle = 0, clipped = false;
+  let lastClip = '';
 
-  function setGravity({x, y, tilt}, instant) {
-    if (sampled && Math.hypot(aim.x - x * tilt, aim.y - y * tilt) < .001) return false;
-    aim.x = x * tilt;
-    aim.y = y * tilt;
-    if (instant || !sampled) {
-      position.x = aim.x; position.y = aim.y;
-      speed.x = speed.y = 0;
+  function setGravity(pose, instant) {
+    const bearing = Math.atan2(pose.x, pose.y);
+    // Near horizontal, tiny sensor fluctuations can point in any direction.
+    // Keep the previous bearing until there is a meaningful downhill component.
+    const difference = bearing - angle.value;
+    const nextAngle = pose.tilt > .075
+      ? angle.value + Math.atan2(Math.sin(difference), Math.cos(difference))
+      : targetAngle;
+    if (Math.abs(pose.tilt - targetTilt) < .003 && Math.abs(nextAngle - targetAngle) < .006) return false;
+    if (instant || tilt.value < .04) {
+      angle.value = nextAngle;
+      angle.velocity = 0;
     }
-    sampled = true;
+    targetTilt = pose.tilt;
+    targetAngle = nextAngle;
     return true;
   }
 
   function render(dt, clock, drag, still) {
-    // Exact underdamped oscillator. The line leans, rebounds, and settles
-    // as the tablet changes direction. A paused scene tracks posture directly.
+    // Move the bearing and water level independently. A rebound through zero
+    // tilt cannot reverse gravity and send the entire pool to the opposite edge.
     if (still) {
-      position.x = aim.x; position.y = aim.y;
-      speed.x = speed.y = 0;
-    } else if (dt > 0 && sampled) {
-      const decay = Math.exp(-6 * dt), sine = Math.sin(7 * dt), cosine = Math.cos(7 * dt);
-      for (const key of ['x', 'y']) {
-        const delta = position[key] - aim[key], v = speed[key];
-        position[key] = aim[key] + decay * (delta * cosine + (v + 6 * delta) * sine / 7);
-        speed[key] = decay * (v * cosine - (6 * v + 85 * delta) * sine / 7);
-      }
+      tilt.value = targetTilt;
+      angle.value = targetAngle;
+      tilt.velocity = angle.velocity = 0;
+    } else if (dt > 0) {
+      advanceSpring(tilt, targetTilt, dt, 3.6, 5.7);
+      advanceSpring(angle, targetAngle, dt, 4.6, 6.2);
     }
-    const layout = poolLayout(width, height, position.x, position.y);
+    const downX = Math.sin(angle.value), downY = Math.cos(angle.value);
+    const level = Math.max(0, tilt.value);
+    const travel = clamp(tilt.velocity * 12, -32, 32);
+    const turn = clamp(angle.velocity * level * 10, -32, 32);
+    const flowX = downX * travel + downY * turn;
+    const flowY = downY * travel - downX * turn;
+    const layout = poolLayout(width, height, downX * level, downY * level);
     if (!layout) {
-      if (clipped) { stage.style.clipPath = ''; edge.style.display = 'none'; clipped = false; }
-      return flat;
+      if (clipped) { stage.style.clipPath = ''; edge.style.display = 'none'; clipped = false; lastClip = ''; }
+      return {sx: 1, sy: 1, x: 0, y: 0, flowX, flowY};
     }
     clipped = true;
     const { nx, ny, cut } = layout, tx = ny, ty = -nx;
-    const wave = still ? 0 : Math.min(13, Math.hypot(speed.x, speed.y) * 4 + Math.hypot(drag.x, drag.y) * .13);
-    const amplitude = Math.min(1, layout.dry * 16) * (Math.min(width, height) * .004 + wave);
+    const energy = Math.min(1, layout.dry * 16);
+    const wave = still ? 0 : energy * Math.min(19, Math.hypot(flowX, flowY) * .53 + Math.hypot(drag.x, drag.y) * .17);
+    const amplitude = energy * Math.min(width, height) * .006;
     const tangentHalf = (Math.abs(tx) * width + Math.abs(ty) * height) / 2 + 5;
     const far = Math.hypot(width, height) * 1.1;
     const points = [];
@@ -96,19 +117,25 @@ export function createWaterline(stage) {
     const segments = Math.max(32, Math.min(84, Math.ceil(tangentHalf / 9)));
     for (let i = 0; i <= segments; i++) {
       const u = i / segments, along = (2 * u - 1) * tangentHalf;
-      const d = cut + amplitude * (Math.sin(u * 11.7 - clock * 1.5) +
-        .34 * Math.sin(u * 23.2 + clock * 1.1 + .8));
+      const d = cut + amplitude * (Math.sin(u * 11.7 - clock * 2.4) +
+        .31 * Math.sin(u * 23.2 + clock * 2.1 + .8)) +
+        wave * Math.sin(u * Math.PI * 2 - clock * 5);
       points.push([(width / 2 + tx * along + nx * d).toFixed(2),
                    (height / 2 + ty * along + ny * d).toFixed(2)]);
     }
-    path.setAttribute('d', 'M' + points.map(p => p.join(' ')).join('L'));
+    const contour = 'M' + points.map(p => p.join(' ')).join('L');
     edge.style.display = 'block';
     for (const along of [tangentHalf, -tangentHalf]) {
       points.push([(width / 2 + tx * along + nx * far).toFixed(2),
                    (height / 2 + ty * along + ny * far).toFixed(2)]);
     }
-    stage.style.clipPath = 'polygon(' + points.map(([x,y]) => x + 'px ' + y + 'px').join(',') + ')';
-    return layout.fish;
+    const clip = 'polygon(' + points.map(([x,y]) => x + 'px ' + y + 'px').join(',') + ')';
+    if (clip !== lastClip) {
+      path.setAttribute('d', contour);
+      stage.style.clipPath = clip;
+      lastClip = clip;
+    }
+    return {...layout.fish, flowX, flowY};
   }
   function resize() {
     width = Math.max(1, stage.clientWidth);

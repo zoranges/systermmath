@@ -27,14 +27,18 @@ const FRAGMENT = `
     float unit = min(view.x, view.y);
     vec2 p = uvView * view / unit;
     float t = clock;
-    // Long crossing swells carry the shorter capillary waves on their slopes.
-    float swell = sin(dot(p, vec2(5.2, 8.4)) - t * .63);
-    float roll = sin(dot(p, vec2(-7.9, 4.6)) + .83 * t + .38 * swell);
-    float crease = sin(dot(p, vec2(19.0, 31.)) - 1.55 * t + 1.25 * swell);
-    float crossWave = sin(dot(p, vec2(-29., 12.)) + 1.37 * t + roll);
-    vec2 slope = vec2(2.6 * swell - 1.6 * roll + .9 * crease,
-                      1.7 * swell + 1.9 * roll + .7 * crossWave);
-    vec2 drift = min(unit / 620., 2.) * slope;
+    // Advect broad swells across the photo. Shorter waves bend around the
+    // swells and move at different speeds, carrying fine specular highlights.
+    float swell = sin(dot(p, vec2(5.2, 9.4)) - t * 1.55);
+    float roll = sin(dot(p, vec2(-9.2, 6.7)) - 1.12 * t + .56 * swell);
+    float crease = sin(dot(p, vec2(20., 32.)) - 2.6 * t + 1.5 * swell + .5 * roll);
+    float crossWave = sin(dot(p, vec2(-27., 17.)) - 1.95 * t + roll);
+    vec2 slope = vec2(9. * swell - 6. * roll + 2.6 * crease,
+                      5. * swell + 6. * roll + 2.1 * crossWave);
+    vec2 drift = clamp(unit / 640., .66, 1.65) * slope;
+    // A tilt drives the long wave and the visible crests in the same direction.
+    float surge = sin(dot(p, vec2(4.8, 5.6)) - t * 3.1);
+    drift -= slosh * (.74 + .26 * surge);
     float shimmer = 0.;
     for (int i = 0; i < 4; ++i) {
       vec4 hit = impacts[i];
@@ -48,12 +52,12 @@ const FRAGMENT = `
       shimmer += ring * .035;
     }
     // Boundary damping keeps the edge of the photograph covered during a drag.
-    vec2 edge = smoothstep(vec2(0.), vec2(41.), min(uvView, 1.-uvView) * view);
-    vec2 samplePoint = uvView + (drift - slosh) * edge / view;
+    vec2 edge = smoothstep(vec2(0.), vec2(100.), min(uvView, 1.-uvView) * view);
+    vec2 samplePoint = clamp(uvView + drift * edge / view, 0., 1.);
     vec3 color = texture2D(photograph, crop.xy + samplePoint * crop.zw).rgb;
     // Light already caught by a photographic crest brightens and fades as it rolls.
     float gleam = smoothstep(.12, .70, dot(color, vec3(.21,.72,.07)));
-    float glint = gleam * (.07 * crease + .035 * crossWave);
+    float glint = gleam * (.11 * crease + .045 * crossWave + .045 * swell);
     color += (glint + shimmer) * vec3(.70, .88, .94);
     gl_FragColor = vec4(color, 1.);
   }`;
@@ -96,16 +100,16 @@ function createCanvasSurface(original, image, invalidate) {
       const cw = canvas.width, ch = canvas.height;
       const sourcePerPixel = w / width;
       // Small remembered corners in the source crop supply the lateral overscan.
-      const padX = Math.min(w * .035, (Math.abs(dx) + 3) * sourcePerPixel);
+      const padX = Math.min(w * .12, (Math.abs(dx) + 14) * sourcePerPixel);
       const rows = Math.max(16, Math.ceil(ch / 12));
       let start = 0;
       for (let row = 0; row < rows; row++) {
         const v = (row + 1) / rows;
-        const phase = v * 16 - .82 * t;
-        const damp = Math.min(1, v * height / 48, (1 - v) * height / 48);
-        const end = v * h + damp * (.95 * Math.sin(phase + .8) - dy) * sourcePerPixel;
-        const shift = Math.max(-padX, Math.min(padX, (1.6 * Math.sin(phase)
-          + .73 * Math.sin(phase * 2.1 + t * .6) - dx) * sourcePerPixel));
+        const phase = v * 13 - 1.75 * t;
+        const damp = Math.min(1, v * height / 138, (1 - v) * height / 138);
+        const end = v * h + damp * (5 * Math.sin(phase + .8) - dy) * sourcePerPixel;
+        const shift = Math.max(-padX, Math.min(padX, (9 * Math.sin(phase)
+          + 3.5 * Math.sin(v * 28 - t * 2.7) - dx) * sourcePerPixel));
         const top = Math.floor(row * ch / rows), bottom = Math.floor(v * ch);
         ctx.drawImage(image, x + padX + shift, y + start, w - 2 * padX, Math.max(0.1, end - start),
                       0, top, cw, bottom - top);
