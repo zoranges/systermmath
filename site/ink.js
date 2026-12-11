@@ -1,9 +1,10 @@
+import { scoped } from "./account.js";
 "use strict";
 
 // 压感手写叠加层：使用 Pointer Events 采集真实笔压，
 // 对鼠标/触摸则用速度模拟压感，绘制可变宽度笔触。
 
-const STORAGE_KEY = "math-i-ink-v1";
+const STORAGE_KEY = scoped("math-i-ink-v1");
 const MAX_STORED_STROKES = 600;
 
 // 笔型：minW/maxW 是压力映射到宽度的区间（0..1 压力 → minW..maxW 倍 baseWidth），

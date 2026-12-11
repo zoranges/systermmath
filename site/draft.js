@@ -1,3 +1,4 @@
+import { scoped } from "./account.js";
 // Geometry is stored in paper coordinates, independent of tablet orientation.
 const paper = document.getElementById("paper");
 const ctx = paper.getContext("2d");
@@ -20,7 +21,7 @@ let stroke;
 let revision = 0;
 
 const database = new Promise((resolve, reject) => {
-  const request = indexedDB.open("math-i-drafts", 1);
+  const request = indexedDB.open(scoped("math-i-drafts"), 1);
   request.onupgradeneeded = () => request.result.createObjectStore("pages");
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error);

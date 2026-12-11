@@ -10,6 +10,12 @@ Open **大纲** in the question bank to read the [newly typeset 2026 syllabus](s
 
 Click or tap anywhere on the animated cover to start practicing. Select **数海漫游** in the question bank to return to the cover. Progress is saved in the browser for the site address you use.
 
+## Accounts
+
+Use **登录 / 注册** in the bank header. Registration signs in immediately. A session lasts seven days or until sign-out. Guest answers and notes remain separate. Answers, ink and draft sheets stay in browser storage on the current device. Account separation in the interface does not encrypt device storage. The static Pages mirror links to the HTTPS bank for accounts.
+
+For local account testing, run `python server.py` from the project root and open `http://127.0.0.1:5010/bank.html`. The default local account directory is `.bank-state/`. For the hosted service install `deploy/accounts.conf` as a systemd drop-in for `systermmath.service` alongside the existing Caddy configuration. The API requires the loopback HTTPS proxy and the configured origin. Back up `/var/lib/systermmath/accounts.sqlite3` separately using SQLite backup. Keep this directory outside web roots and releases.
+
 ## Run the website
 
 The repository includes the built site. From the repository root, start it with Python 3.9 or later.

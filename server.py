@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache, partial
@@ -12,6 +13,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+
+# The production interpreter runs in isolated mode (-I).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from accounts import Accounts
 
 GZIP_PATHS = {
     "/app.js",
@@ -50,6 +55,15 @@ class BankHandler(SimpleHTTPRequestHandler):
         ".woff2": "font/woff2",
     }
 
+    def do_GET(self):
+        if urlsplit(self.path).path.startswith("/api/"):
+            return self.server.accounts.handle(self)
+        return super().do_GET()
+
+    def do_POST(self):
+        self.connection.settimeout(10)
+        self.server.accounts.handle(self)
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -69,6 +83,8 @@ class BankHandler(SimpleHTTPRequestHandler):
                 info = source.stat()
                 if query[2:] == content_version(source, info.st_mtime_ns, info.st_size):
                     cache = "public, max-age=31536000, immutable"
+        if path.startswith("/api/"):
+            cache = "no-store"
         self.send_header("Cache-Control", cache)
         super().end_headers()
 
@@ -140,14 +156,24 @@ def main():
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5010)
     parser.add_argument("--directory", type=Path, default=Path(__file__).with_name("site"))
+    parser.add_argument("--state", type=Path, default=Path(os.getenv("STATE_DIRECTORY", ".bank-state")))
+    parser.add_argument("--origin", default=os.getenv("BANK_ORIGIN"))
     args = parser.parse_args()
     public = args.directory.resolve()
     if not (public / "index.html").is_file() or not any(
         (public / name).is_file() for name in ("catalog.json", "bank.json")
     ):
         parser.error("Site directory must contain index.html and either catalog.json or bank.json")
+    state = args.state.resolve()
+    if state == public or public in state.parents:
+        parser.error("Keep the account database outside the public site")
+    if not args.origin and args.bind not in ("127.0.0.1", "localhost"):
+        parser.error("Set BANK_ORIGIN for a public service behind the HTTPS proxy")
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
     handler = partial(BankHandler, directory=str(public))
     with ThreadingHTTPServer((args.bind, args.port), handler) as server:
+        origin = args.origin or f"http://{args.bind}:{server.server_port}"
+        server.accounts = Accounts(state / "accounts.sqlite3", origin)
         print(f"Serving question bank on {args.bind}:{args.port}", flush=True)
         server.serve_forever()
 

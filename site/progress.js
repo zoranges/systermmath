@@ -1,7 +1,8 @@
+import { scoped } from "./account.js";
 // Completion is permanent for a question, independently of the current quiz attempt.
-export const ATTEMPTS_KEY = "math-i-practice-v1";
-const attemptPrefix = "math-i-practice-v2:";
-const prefix = "math-i-completed-v1:";
+export const ATTEMPTS_KEY = scoped("math-i-practice-v1");
+const attemptPrefix = scoped("math-i-practice-v2:");
+const prefix = scoped("math-i-completed-v1:");
 const questionId = /^20(?:0\d|1\d|2[0-5])-(?:0[1-9]|[1-9]\d)$/u;
 const unsaved = new Set();
 let completed = new Set();

@@ -9,3 +9,6 @@ booklet/*.log
 booklet/*.out
 booklet/*.toc
 booklet/main.pdf
+
+.bank-state/
+*.sqlite3*
