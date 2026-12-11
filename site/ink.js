@@ -178,14 +178,19 @@ export function createInkOverlay() {
     for (const [key, btn] of toolButtons) btn.classList.toggle("is-active", key === tool);
   }
 
-  function pointWidth(pressure, velocity) {
-    let p = pressure;
-    if (pointerType !== "pen") {
-      const v = Math.min(velocity, 2.4);
-      p = 0.45 + (1 - v / 2.4) * 0.55; // 0.45 .. 1.0
+  function pointWidth(stroke, pressure, velocity) {
+    let p;
+    if (stroke.pressureActive) {
+      // 真实笔压：按本笔内观测到的压力范围归一化到 0..1
+      const span = Math.max(0.08, stroke.maxP - stroke.minP);
+      p = clamp((pressure - stroke.minP) / span, 0, 1);
+    } else {
+      // 无有效压感：用平滑后的速度模拟（慢粗快细）
+      const v = clamp(velocity, 0.4, 4.0);
+      p = clamp(1 - (v - 0.4) / 3.6, 0.1, 1);
     }
-    p = clamp(p, 0.1, 1);
-    const w = baseWidth * (0.35 + 0.65 * p) * TOOLS[tool].widthFactor;
+    // 宽度映射到 0.25x ~ 1.0x，让粗细差异明显可见
+    const w = baseWidth * (0.25 + 0.75 * p) * TOOLS[stroke.tool].widthFactor;
     return Math.max(0.5, w);
   }
 
@@ -257,11 +262,22 @@ export function createInkOverlay() {
     pointerType = e.pointerType || "mouse";
     canvas.setPointerCapture?.(e.pointerId);
     const p = localPoint(e);
+    const pr = e.pressure ?? 0.5;
     current = {
       tool,
       color,
       baseWidth,
-      points: [{ x: p.x, y: p.y, w: pointWidth(e.pressure ?? 0.5, 0) }],
+      minP: pr,
+      maxP: pr,
+      vel: undefined,
+      pressureActive: false,
+      _t: e.timeStamp,
+      points: [{
+        x: p.x,
+        y: p.y,
+        pr,
+        w: Math.max(0.5, baseWidth * 0.6 * TOOLS[tool].widthFactor),
+      }],
     };
     renderCurrent();
   }
@@ -273,13 +289,37 @@ export function createInkOverlay() {
     const last = current.points[current.points.length - 1];
     const dist = Math.hypot(p.x - last.x, p.y - last.y);
     if (dist < 0.6) return;
-    const dt = Math.max(1, e.timeStamp - (current._t ?? e.timeStamp));
+
+    // 速度：dt 过小时复用上次速度，避免时间戳异常导致跳变
+    const dt = e.timeStamp - current._t;
     current._t = e.timeStamp;
-    const velocity = dist / dt * 16; // 近似 px/frame
-    const w = pointWidth(e.pressure ?? 0.5, velocity);
-    // 简单平滑：与上一点中点插值
-    const mid = { x: (last.x + p.x) / 2, y: (last.y + p.y) / 2, w: (last.w + w) / 2 };
-    current.points.push(mid, { x: p.x, y: p.y, w });
+    const rawVel = dt < 4 ? (current.vel ?? 1.0) : (dist / dt) * 16;
+    current.vel = current.vel === undefined ? rawVel : current.vel * 0.65 + rawVel * 0.35;
+
+    const pr = e.pressure ?? 0.5;
+    current.minP = Math.min(current.minP, pr);
+    current.maxP = Math.max(current.maxP, pr);
+    const range = current.maxP - current.minP;
+    const wasActive = current.pressureActive;
+    current.pressureActive = current.points.length >= 5 && range > 0.06;
+
+    // 首次检测到有效压感时，按归一化压力重算已有各点宽度，保证过渡连续
+    if (current.pressureActive && !wasActive) {
+      const span = Math.max(0.08, range);
+      for (const pt of current.points) {
+        const pn = clamp((pt.pr - current.minP) / span, 0, 1);
+        pt.w = Math.max(0.5, baseWidth * (0.25 + 0.75 * pn) * TOOLS[current.tool].widthFactor);
+      }
+    }
+
+    const w = pointWidth(current, pr, current.vel);
+    const mid = {
+      x: (last.x + p.x) / 2,
+      y: (last.y + p.y) / 2,
+      pr: (last.pr + pr) / 2,
+      w: (last.w + w) / 2,
+    };
+    current.points.push(mid, { x: p.x, y: p.y, w, pr });
     renderCurrent();
   }
 
