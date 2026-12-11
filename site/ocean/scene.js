@@ -1,4 +1,3 @@
-import { fishCount, onProgressChange } from '../progress.js';
 import { createSchool } from './shore-fish.js';
 import { createWaterPhysics } from './water-physics.js';
 import { createWaterline } from './waterline.js';
@@ -16,7 +15,8 @@ const pauseKey = 'math-i-shore-paused-v1';
 let choice = null;
 try { choice = localStorage.getItem(pauseKey); } catch { /* Session-only setting. */ }
 let paused = choice === null ? preference.matches : choice === '1';
-let count = fishCount(), elapsed = 0, lastFrame = null, frame = 0;
+const count = 10;
+let elapsed = 0, lastFrame = null, frame = 0;
 let tide = null;
 const physics = createWaterPhysics(expedition, (x, y, strength) => tide?.disturb(x,y,strength,elapsed));
 const waterline = createWaterline(expedition.querySelector('.water-stage'));
@@ -52,17 +52,11 @@ function resize() {
   school.resize();
   requestFrame();
 }
-function updateCount(next) {
-  count = next;
-  canvas.dataset.fishCount = String(count);
-  canvas.setAttribute('aria-label', '海水中有 ' + count + ' 条小鱼。');
-  requestFrame();
-}
 function setPaused(value) {
   paused = value;
   physics.setPaused(value);
   lastFrame = null;
-  const action = paused ? '继续海水和鱼群动画' : '暂停海水和鱼群动画';
+  const action = paused ? '继续海水动画' : '暂停海水动画';
   motion.setAttribute('aria-pressed', String(paused));
   motion.setAttribute('aria-label', action);
   motion.title = action;
@@ -75,8 +69,6 @@ motion.addEventListener('click', () => {
 });
 preference.addEventListener('change', () => { if (choice === null) setPaused(preference.matches); });
 setPaused(paused);
-updateCount(count);
-onProgressChange(updateCount);
 new ResizeObserver(resize).observe(expedition);
 function resetFrameClock() {
   if (frame) cancelAnimationFrame(frame);

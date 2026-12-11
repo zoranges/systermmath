@@ -1,7 +1,7 @@
 "use strict";
 
 import { buildPaperArchive, buildTopicMatrix } from "./library.js";
-import { completeQuestion, fishCount, onAttemptChange, onProgressChange, readAttempts, writeAttempt } from "./progress.js";
+import { completeQuestion, onAttemptChange, readAttempts, writeAttempt } from "./progress.js";
 
 const PAGE_SIZE = 20;
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
@@ -113,21 +113,14 @@ function normalize(value) {
 }
 
 function saveAttempt(id, attempt) {
-  const earned = attempt ? completeQuestion(id) : false;
-  if (attempt) attempts.set(id, attempt);
-  else attempts.delete(id);
+  if (attempt) {
+    completeQuestion(id);
+    attempts.set(id, attempt);
+  } else attempts.delete(id);
   writeAttempt(id, attempt);
   updatePracticeProgress();
-  return earned;
 }
 
-function updateOceanProgress(count) {
-  const value = byId("fish-count");
-  value.textContent = String(count);
-  value.closest("a").setAttribute("aria-label", `返回数海漫游，查看 ${count} 条鱼`);
-}
-updateOceanProgress(fishCount());
-onProgressChange(updateOceanProgress);
 onAttemptChange(latest => {
   const previous = attempts;
   attempts = latest;
@@ -299,7 +292,7 @@ function updateScope() {
   ui.syllabusSummary.textContent = note;
   const pdfPage = topic?.pages?.pdf?.[0];
   ui.syllabusPages.hash = pdfPage ? "page=" + pdfPage : "";
-  ui.syllabusPages.textContent = pageRange ? "阅读大纲排印版第 " + pageRange + " 页" : "";
+  ui.syllabusPages.textContent = pageRange ? "阅读大纲第 " + pageRange + " 页" : "";
   ui.syllabusPages.parentElement.hidden = !pageRange;
 }
 
@@ -1161,9 +1154,8 @@ function questionQuiz(question, choice) {
   function submitAnswer(option) {
     if (!CHOICE_LETTERS.includes(option) || attempts.has(question.id)) return;
     stopCountdown();
-    const earned = saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
+    saveAttempt(question.id, { option, correct: choice.answers.includes(option) });
     applyAttempt();
-    if (earned) result.append(" 鱼群增加了 1 条鱼。");
     result.focus({ preventScroll: true });
   }
 
