@@ -71,6 +71,36 @@ function element(tag, className, value) {
   return node;
 }
 
+function shrinkMath(host) {
+  const displays = host.matches(".katex-display")
+    ? [host]
+    : [...host.querySelectorAll(".katex-display")];
+  const inlines = host.matches(".katex")
+    ? [host]
+    : [...host.querySelectorAll(".katex")].filter(node => !node.closest(".katex-display"));
+  const nodes = [...displays, ...inlines];
+  if (!nodes.length) return;
+  for (const node of nodes) node.style.removeProperty("font-size");
+  let scale = 1;
+  let guard = 0;
+  while (host.scrollWidth > host.clientWidth + 1 && scale > 0.58 && guard < 10) {
+    scale -= 0.05;
+    for (const node of nodes) node.style.fontSize = `${scale}em`;
+    guard += 1;
+  }
+}
+
+function fitMath(root) {
+  if (!root?.querySelectorAll) return;
+  const hosts = root.querySelectorAll(
+    ".katex-display, .quiz-stem, .quiz-option-content, .solution-equation, .quiz-explanation, .question-detail :is(.question-body, p, li, td)",
+  );
+  for (const host of hosts) {
+    if (host.closest(".paper-sheet")) continue;
+    shrinkMath(host);
+  }
+}
+
 function normalize(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/[‐‑–—−]/gu, "-").trim();
 }
@@ -472,12 +502,23 @@ function renderPractice(matched, target, focusQuestion) {
   ui.practiceReader.setAttribute("aria-label", "选择题练习");
   ui.practiceReader.append(intro, list);
 
+  const fitObserver = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) fitMath(entry.target);
+        }
+      })
+    : null;
+  if (fitObserver) for (const item of cards) fitObserver.observe(item.card);
+
   const fill = (item) => {
     if (item.body.dataset.state) return;
     item.body.dataset.state = "loading";
     loadYearEntry("practice", item.question).then((choice) => {
       if (!item.body.isConnected) return;
-      item.body.replaceChildren(questionQuiz(item.question, choice));
+      const quiz = questionQuiz(item.question, choice);
+      item.body.replaceChildren(quiz);
+      requestAnimationFrame(() => fitMath(quiz));
     }, () => {
       if (!item.body.isConnected) return;
       delete item.body.dataset.state;
@@ -754,7 +795,9 @@ function questionRow(question) {
     details.append(status);
     try {
       const questionBody = await loadYearEntry("questions", question);
-      status.replaceWith(questionDetail(question, questionBody, false));
+      const detail = questionDetail(question, questionBody, false);
+      status.replaceWith(detail);
+      fitMath(detail);
       if (preview.isConnected && !cachedPreview) {
         preview.replaceWith(questionPreview(question, questionBody));
       }
@@ -1001,6 +1044,7 @@ function questionQuiz(question, choice) {
       body.innerHTML = choice.explanation;
       explanation.replaceChildren(title, body);
       if (choice.sourceNote) explanation.append(element("p", "quiz-explanation-note", choice.sourceNote));
+      fitMath(explanation);
     } else {
       result.textContent = "";
       explanation.replaceChildren();
@@ -1162,3 +1206,19 @@ function dismissSplash() {
 
 setTimeout(startSplashTyping, splashReduced ? 0 : 640);
 load();
+
+let mathFitTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(mathFitTimer);
+  mathFitTimer = setTimeout(() => {
+    fitMath(ui.practiceReader);
+    fitMath(ui.list);
+  }, 160);
+});
+
+if (document.fonts?.ready) {
+  document.fonts.ready.then(() => {
+    fitMath(ui.practiceReader);
+    fitMath(ui.list);
+  });
+}
