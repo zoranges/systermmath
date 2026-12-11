@@ -375,15 +375,31 @@ export function createInkOverlay() {
   }
 
   // ---- 输入 ----
+  const activePointers = new Set();
+  const pointerPos = new Map();
+  let activePointerId = null;
+  let gestureMode = false;
+  let gestureLast = null;
+  let lastPenUpTime = 0;
+
   function localPoint(e) {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  function onDown(e) {
-    if (e.button !== undefined && e.button !== 0) return;
-    pointerType = e.pointerType || "mouse";
-    canvas.setPointerCapture?.(e.pointerId);
+  function midpointOfActivePointers() {
+    let sx = 0, sy = 0, n = 0;
+    for (const id of activePointers) {
+      const pos = pointerPos.get(id);
+      if (pos) { sx += pos.x; sy += pos.y; n++; }
+    }
+    return n ? { x: sx / n, y: sy / n } : null;
+  }
+
+  function startStroke(e, pt) {
+    pointerType = pt;
+    activePointerId = e.pointerId;
+    try { canvas.setPointerCapture?.(e.pointerId); } catch { /* capture not available */ }
     const p = localPoint(e);
     const pr = e.pressure ?? 0.5;
     current = {
@@ -405,9 +421,65 @@ export function createInkOverlay() {
     renderCurrent();
   }
 
+  function onDown(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const pt = e.pointerType || "mouse";
+    activePointers.add(e.pointerId);
+    pointerPos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // 笔优先：任何时候笔按下都接管绘制（取消未完成的触摸笔画）
+    if (pt === "pen") {
+      if (current && pointerType !== "pen") {
+        current = null;
+        activePointerId = null;
+      }
+      gestureMode = false;
+      gestureLast = null;
+      startStroke(e, "pen");
+      return;
+    }
+
+    // 触摸：手掌防误触 —— 笔正在使用或刚抬起 800ms 内，忽略触摸
+    if (pt === "touch") {
+      if (current && pointerType === "pen") return;
+      if (performance.now() - lastPenUpTime < 800) return;
+
+      // 已有另一根手指在画 → 进入手势模式（双指滚动），丢弃当前笔画
+      if (activePointerId !== null && activePointerId !== e.pointerId) {
+        gestureMode = true;
+        current = null;
+        activePointerId = null;
+        gestureLast = midpointOfActivePointers();
+        renderCurrent();
+        return;
+      }
+      if (gestureMode) return;
+    }
+
+    // 鼠标或第一根手指：开始绘制
+    if (activePointerId === null) {
+      startStroke(e, pt);
+    }
+  }
+
   function onMove(e) {
-    if (!current) return;
+    pointerPos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // 双指手势：滚动页面，不绘制
+    if (gestureMode) {
+      if (activePointers.size >= 2) {
+        const mid = midpointOfActivePointers();
+        if (mid && gestureLast) {
+          window.scrollBy(gestureLast.x - mid.x, gestureLast.y - mid.y);
+        }
+        gestureLast = mid;
+      }
+      return;
+    }
+
+    if (!current || e.pointerId !== activePointerId) return;
     if (!(e.buttons & 1) && pointerType === "mouse") return;
+
     const p = localPoint(e);
     const last = current.points[current.points.length - 1];
     const dist = Math.hypot(p.x - last.x, p.y - last.y);
@@ -446,15 +518,36 @@ export function createInkOverlay() {
     renderCurrent();
   }
 
-  function onUp() {
-    if (!current) return;
-    if (current.points.length > 0) {
+  function onUp(e) {
+    activePointers.delete(e.pointerId);
+    pointerPos.delete(e.pointerId);
+
+    if (pointerType === "pen" && e.pointerId === activePointerId) {
+      lastPenUpTime = performance.now();
+    }
+
+    if (e.pointerId !== activePointerId) {
+      // 所有指针抬起后退出手势模式
+      if (activePointers.size === 0) {
+        gestureMode = false;
+        gestureLast = null;
+      }
+      return;
+    }
+
+    if (current && current.points.length > 0) {
       drawStroke(cctx, current);
       strokes.push(current);
       persist();
     }
     current = null;
+    activePointerId = null;
     renderCurrent();
+
+    if (activePointers.size === 0) {
+      gestureMode = false;
+      gestureLast = null;
+    }
   }
 
   canvas.addEventListener("pointerdown", onDown);
