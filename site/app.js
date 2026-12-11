@@ -1087,10 +1087,26 @@ async function load() {
     ui.paperYears.replaceChildren(buildPaperArchive(library));
     readUrl();
     connectControls();
+    dismissSplash();
   } catch (error) {
     console.error("Could not load the question bank", error);
     setStatus("题库加载失败，请重试。", "重新加载", load);
+    dismissSplash();
   }
+}
+
+const splashStartedAt = performance.now();
+const splashMinimum = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 200 : 1150;
+
+function dismissSplash() {
+  const splash = byId("splash");
+  if (!splash || splash.dataset.dismissing) return;
+  splash.dataset.dismissing = "true";
+  const wait = Math.max(0, splashMinimum - (performance.now() - splashStartedAt));
+  setTimeout(() => {
+    splash.classList.add("is-leaving");
+    setTimeout(() => splash.remove(), 560);
+  }, wait);
 }
 
 load();
