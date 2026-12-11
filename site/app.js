@@ -374,7 +374,7 @@ function updateMode() {
   ui.filters.hidden = matrix || paper;
   ui.kind.disabled = practice;
   ui.matrixMode.href = makeUrl({ mode: "matrix" });
-  ui.browseMode.href = makeUrl({ ...state, mode: "browse", page: 1 });
+  ui.browseMode.href = makeUrl(paper ? { mode: "browse" } : { ...state, mode: "browse", page: 1 });
   ui.practiceMode.href = makeUrl({ ...state, mode: "practice", kind: "", page: 1 });
   for (const [mode, link] of [["matrix", ui.matrixMode], ["browse", ui.browseMode], ["practice", ui.practiceMode]]) {
     if ((state.mode === "paper" ? "browse" : state.mode) === mode) link.setAttribute("aria-current", "page");
@@ -716,10 +716,21 @@ function renderPaper() {
     updateState({ mode: "browse", year }, { focus: true });
   });
 
+  const picker = element("select", "paper-year-picker");
+  picker.setAttribute("aria-label", "切换原卷年份");
+  for (const value of years) {
+    const option = new Option(value + " 年", value, false, value === year);
+    if (value === year) option.className = "paper-current";
+    picker.append(option);
+  }
+  picker.addEventListener("change", () => {
+    updateState({ year: Number(picker.value) });
+    ui.paperReader.querySelector(".paper-year-picker").focus({ preventScroll: true });
+  });
   const switcher = element("div", "paper-switcher");
   switcher.append(
     older ? switchTo(older, "上一套") : element("span", "page-button is-disabled", "上一套"),
-    element("span", "paper-current", year + " 年"),
+    picker,
     newer ? switchTo(newer, "下一套") : element("span", "page-button is-disabled", "下一套"),
   );
 
@@ -1108,7 +1119,8 @@ function connectControls() {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
       if (state.mode !== mode) {
-        const filters = mode === "matrix" ? { scope: "", q: "", year: "" } : {};
+        const reset = mode === "matrix" || (state.mode === "paper" && mode === "browse");
+        const filters = reset ? { scope: "", q: "", year: "" } : {};
         updateState({ ...filters, mode, kind: "" }, { focus: true });
       }
     });
@@ -1160,6 +1172,9 @@ async function load() {
 
     years = [...new Set(questions.map((question) => question.year))];
     years.sort((a, b) => b - a);
+    const range = years.at(-1) + "–" + years[0];
+    ui.year.options[0].textContent = range + " 年";
+    byId("matrix-description").textContent = range + " 年 · 左右滑动查看年份，点击数字查看真题。";
     const options = years.map((year) => {
       const option = element("option", "", year + " 年");
       option.value = year;
@@ -1168,7 +1183,7 @@ async function load() {
     ui.year.replaceChildren(ui.year.options[0], ...options);
 
     ui.editionYear.textContent = bank.edition;
-    ui.yearRange.textContent = years[years.length - 1] + "–" + years[0];
+    ui.yearRange.textContent = range;
     ui.bankTotal.textContent = questions.length + " 题";
     ui.editionData.hidden = false;
     buildScopeNav();
