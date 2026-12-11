@@ -1,4 +1,4 @@
-:root { color-scheme: light; background: #e7c69e; }
+:root { color-scheme: light; background: #fff; }
 * { box-sizing: border-box; }
 body { margin: 0; }
 #expedition {
@@ -8,6 +8,18 @@ body { margin: 0; }
   width: 100%;
   height: 100vh;
   height: 100dvh;
+  background: #fff;
+}
+.shore-stage {
+  position: absolute;
+  inset: 50% 0 0;
+  overflow: hidden;
+}
+/* Crop the dry upper beach without stretching the photo or shifting the waterline. */
+.shore-world {
+  position: absolute;
+  inset: auto 0 0;
+  height: 200%;
   background: linear-gradient(#ebcba4 0%, #e7c69e 64%, #d8c598 70%, #73aaa0 88%, #549b9b 100%);
 }
 .shore-view, #ocean { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -21,7 +33,7 @@ body { margin: 0; }
 #ocean { touch-action: manipulation; }
 .project-title {
   position: absolute;
-  top: 36%;
+  top: 25%;
   left: 50%;
   margin: 0;
   transform: translate(-50%, -50%);
@@ -40,7 +52,6 @@ body { margin: 0; }
 .project-title span {
   letter-spacing: .16em;
   padding-left: .16em;
-  text-shadow: 0 1px 1px #fff3d188;
 }
 .project-title svg {
   width: clamp(43px, 4vw, 58px);
@@ -48,22 +59,21 @@ body { margin: 0; }
   border: 1px solid #37463dad;
   border-radius: 50%;
   padding: 7px;
-  background: #fff8df29;
+  background: #fff;
   fill: none; stroke: currentColor; stroke-width: 1.6;
   stroke-linecap: round; stroke-linejoin: round;
   transition: background-color .2s, transform .2s;
 }
-.project-title a:hover svg, .project-title a:focus-visible svg { background: #fff4d780; transform: translateX(3px); }
+.project-title a:hover svg, .project-title a:focus-visible svg { background: #edf4f1; transform: translateX(3px); }
 .tools {
   position: absolute;
   top: max(clamp(12px, 2.7vh, 32px), env(safe-area-inset-top));
   right: max(clamp(12px, 2.6vw, 44px), env(safe-area-inset-right));
   display: flex;
   padding: 3px;
-  border: 1px solid #665e4f47;
+  border: 1px solid #dce3df;
   border-radius: 32px;
-  background: #f7eddbad;
-  backdrop-filter: blur(10px);
+  background: #fff;
 }
 .tools button {
   display: grid; place-items: center;
@@ -72,7 +82,7 @@ body { margin: 0; }
   background: transparent; color: #354239; cursor: pointer;
 }
 .tools button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.55; stroke-linejoin: round; stroke-linecap: round; }
-.tools button:hover, .tools button[aria-pressed="true"] { background: #fff7dd95; }
+.tools button:hover, .tools button[aria-pressed="true"] { background: #edf4f1; }
 .tools button:disabled { opacity: .45; }
 .tools .on, .tools [aria-pressed="true"] .off { display: none; }
 .tools [aria-pressed="true"] .on { display: inline; }
@@ -80,7 +90,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid #1f524b; outline-offs
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-aspect-ratio: 4/5) {
   .shore-view img { width: max(100%, 50vh); width: max(100%, 50dvh); }
-  .project-title { top: 36%; font-size: clamp(44px, 10.5vw, 76px); }
+  .project-title { font-size: clamp(44px, 10.5vw, 76px); }
 }
-@media (max-height: 420px) { .project-title { top: 34%; } .tools { top: 7px; } }
+@media (max-height: 420px) { .tools { top: max(7px, env(safe-area-inset-top)); } }
 @media (prefers-reduced-motion: reduce) { .project-title svg { transition: none; } }

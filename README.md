@@ -4,7 +4,7 @@ Mathematics I past papers from 2000 through 2022, organized by the 2026 entrance
 
 The bank contains **519 questions** across **22 syllabus topics**. All **179 multiple-choice questions** include original worked solutions in Chinese with LaTeX formulas.
 
-The home page opens on a sunlit beach. The sand gives way to a shallow snorkeling cove across the bottom third of the screen, where ten small fish swim. Tap the water to make a ripple or select the title and arrow to enter the bank. Submitting a multiple-choice answer or marking a fill-in or written question complete adds one fish per distinct question. The bank’s name links back to the beach. Progress is saved in the same browser and includes previously submitted answers.
+The home page centers the project title on a white upper half. A strip of sunlit sand begins at the midpoint and gives way to a shallow snorkeling cove across the bottom third, where ten small fish swim. Tap the water to make a ripple or select the title and arrow to enter the bank. Submitting a multiple-choice answer or marking a fill-in or written question complete adds one fish per distinct question. The bank’s name links back to the beach. Progress is saved in the same browser and includes previously submitted answers.
 
 ## Run the website
 

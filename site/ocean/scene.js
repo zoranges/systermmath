@@ -63,7 +63,7 @@ reduced.addEventListener('change', () => { pointerX = pointerY = 0; });
 setPaused(paused);
 updateCount(count);
 onProgressChange(updateCount);
-new ResizeObserver(resize).observe(expedition);
+new ResizeObserver(resize).observe(canvas.parentElement);
 function resetFrameClock() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
@@ -80,13 +80,13 @@ window.addEventListener('pageshow', () => {
 });
 canvas.addEventListener('pointermove', e => {
   if (paused || reduced.matches) return;
-  pointerX = 2 * e.clientX / canvas.clientWidth - 1;
-  pointerY = 2 * e.clientY / canvas.clientHeight - 1;
+  pointerX = 2 * e.offsetX / canvas.clientWidth - 1;
+  pointerY = 2 * e.offsetY / canvas.clientHeight - 1;
 });
 canvas.addEventListener('pointerleave', () => { pointerX = pointerY = 0; });
 canvas.addEventListener('pointerdown', e => {
-  const y = 1 - e.clientY / canvas.clientHeight;
-  if (!paused && !reduced.matches && y < .31) tide?.disturb(e.clientX / canvas.clientWidth, y, elapsed);
+  const y = 1 - e.offsetY / canvas.clientHeight;
+  if (!paused && !reduced.matches && y < .31) tide?.disturb(e.offsetX / canvas.clientWidth, y, elapsed);
 });
 resize();
 // The shoal can swim while the optional water renderer is downloading.

@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#e7c69e">
+<meta name="theme-color" content="#ffffff">
 <title>数海漫游</title>
 <link rel="stylesheet" href="./ocean/ocean.css">
 <script type="module" src="./splash3d.js"></script>
 </head>
 <body>
 <main id="expedition">
-  <picture class="shore-view" aria-hidden="true">
-    <source media="(max-aspect-ratio: 4/5)" srcset="./ocean/shore-tall.webp">
-    <img src="./ocean/shore-wide.webp" alt="" fetchpriority="high" decoding="async">
-  </picture>
-  <canvas id="tide" aria-hidden="true"></canvas>
-  <canvas id="ocean" role="img" aria-label="沙滩下方的浅海鱼群"></canvas>
+  <div class="shore-stage">
+    <div class="shore-world">
+      <picture class="shore-view" aria-hidden="true">
+        <source media="(max-aspect-ratio: 4/5)" srcset="./ocean/shore-tall.webp">
+        <img src="./ocean/shore-wide.webp" alt="" fetchpriority="high" decoding="async">
+      </picture>
+      <canvas id="tide" aria-hidden="true"></canvas>
+      <canvas id="ocean" role="img" aria-label="沙滩下方的浅海鱼群"></canvas>
+    </div>
+  </div>
   <h1 class="project-title">
     <a href="./bank.html?mode=practice" aria-label="数海漫游，进入题库开始练习">
       <span>数海漫游</span>
