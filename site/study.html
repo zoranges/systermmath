@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>沉浸刷题 · 数海漫游</title>
+  <link rel="stylesheet" href="./assets/katex/katex.min.css">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./study.css">
+  <script type="module" src="./study.js"></script>
+</head>
+<body class="study">
+  <header class="study-header">
+    <a id="exit" href="./bank.html?mode=browse">‹ 返回题库</a>
+    <div class="switch" aria-label="刷题方式" role="group">
+      <button id="years" aria-pressed="true">年份套卷</button>
+      <button id="topics" aria-pressed="false">大纲专题</button>
+    </div>
+    <select id="collection" aria-label="选择年份或专题"></select>
+  </header>
+  <main>
+    <div id="notice" role="status">正在载入题目…</div>
+    <article id="workbook" hidden>
+      <header class="study-heading">
+        <div>
+          <p id="subject"></p>
+          <h1 id="heading" tabindex="-1"></h1>
+        </div>
+        <select id="jump" aria-label="跳转题目"></select>
+      </header>
+      <progress id="position" aria-label="当前题目位置"></progress>
+      <section id="problem" aria-label="试题"></section>
+      <section id="draft" aria-label="本题草稿纸">
+        <header>
+          <h2>草稿纸</h2>
+          <span id="saved" role="status"></span>
+          <div class="tools">
+            <button id="pen" aria-pressed="true">书写</button>
+            <button id="rubber" aria-pressed="false">橡皮</button>
+            <button id="undo">撤销</button>
+            <button id="clear">清空本页</button>
+          </div>
+        </header>
+        <canvas id="paper" aria-label="可用手写笔、触屏或鼠标书写的草稿纸"></canvas>
+        <div class="pages">
+          <button id="earlier" aria-label="上一张草稿纸">‹</button>
+          <span id="sheet-number"></span>
+          <button id="later" aria-label="下一张草稿纸">›</button>
+          <button id="append">＋ 加纸</button>
+        </div>
+      </section>
+      <details id="solution">
+        <summary>参考答案与解析</summary>
+        <div id="reasoning" class="quiz-explanation-body"></div>
+      </details>
+      <nav class="step" aria-label="题目导航">
+        <button id="prev">上一题</button>
+        <button id="next">下一题</button>
+      </nav>
+    </article>
+  </main>
+</body>
+</html>

@@ -129,6 +129,31 @@ function parsePaperStructure(markdownText) {
   return structure;
 }
 
+function loadDerivations(questions) {
+  const directory = join(analysis, 'derivations');
+  const required = new Set(questions.filter(q => q.kind !== 'choice').map(q => q.id));
+  const solutions = new Map();
+  for (const name of readdirSync(directory).filter(file => /^\d{4}\.txt$/.test(file))) {
+    const lines = readFileSync(join(directory, name), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const split = line.indexOf('|');
+      const id = line.slice(0, split);
+      if (!id.startsWith(name.slice(0, 4)) || !required.delete(id)) {
+        throw new Error('Unknown or repeated solution: ' + id);
+      }
+      const body = line.slice(split + 1).trim()
+        .replace(/\$\$([^$]+)\$\$|\$([^$]+)\$/gu, (_, display, inline) =>
+          display ? '\n\n\\[' + display + '\\]\n\n' : '\\(' + inline + '\\)')
+        .replaceAll('||', '\n\n');
+      if (!body || body.includes('$')) throw new Error('Invalid solution: ' + id);
+      solutions.set(id, renderQuestion(body, id + ' derivation', { solutionLayout: true }));
+    }
+  }
+  if (required.size) throw new Error('Missing solutions: ' + [...required].join(', '));
+  return solutions;
+}
+
 function writeGzip(path, data) {
   writeFileSync(`${path}.gz`, gzipSync(data, { level: 9 }));
 }
@@ -294,15 +319,18 @@ if (process.argv.includes('--math-smoke')) {
     if (!practiceEntries.has(choice.year)) practiceEntries.set(choice.year, []);
     practiceEntries.get(choice.year).push([choice.id, entry]);
   }
+  const derivations = loadDerivations(questions);
   const paperStructure = parsePaperStructure(readFileSync(join(project, 'booklet/papers.md'), 'utf8'));
   if (warnings.length) {
     writeFileSync(join(analysis, 'math-render-warnings.json'), JSON.stringify(warnings, null, 2));
     throw new Error('Formula rendering failed. See math-render-warnings.json');
   }
-  for (const directory of ['questions', 'practice', 'papers']) {
+  for (const directory of ['questions', 'practice', 'papers', 'derivations']) {
     mkdirSync(join(site, directory), { recursive: true });
   }
   for (const [year, list] of questionsByYear) {
+    const written = list.filter(q => q.kind !== 'choice').map(q => [q.id, derivations.get(q.id)]);
+    writeGzippedJson(join(site, 'derivations', year + '.json'), Object.fromEntries(written));
     const entries = list.map(({ id, html }) => [id, html]);
     writeGzippedJson(join(site, 'questions', year + '.json'), Object.fromEntries(entries));
     writeGzippedJson(join(site, 'practice', year + '.json'), Object.fromEntries(practiceEntries.get(year) ?? []));
@@ -360,5 +388,5 @@ if (process.argv.includes('--math-smoke')) {
     writeGzip(path, readFileSync(path));
   }
   writeFileSync(join(analysis, 'math-render-warnings.json'), JSON.stringify(warnings, null, 2));
-  console.log(`${questions.length} questions, ${choices.length} worked solutions, ${knownTopics.size} outline topics, ${expressionCount} formulas, ${referencedImages.size} diagrams`);
+  console.log(`${questions.length} questions, ${choices.length + derivations.size} worked solutions, ${knownTopics.size} outline topics, ${expressionCount} formulas, ${referencedImages.size} diagrams`);
 }

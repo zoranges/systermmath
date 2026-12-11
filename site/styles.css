@@ -1711,7 +1711,7 @@ body {
   .practice-navigation { gap: .35rem; }
 }
 
-@media (max-width: 43rem) {
+@media (max-width: 55rem) {
   :root { --bar-height: 5.8rem; }
   .masthead-inner {
     display: grid;
@@ -1732,8 +1732,8 @@ body {
   .book-mark { width: 1.65rem; height: 1.65rem; }
   .book-mark::before { inset: .32rem .36rem; }
   .book-mark::after { inset: .36rem auto .36rem .56rem; }
-  .mode-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .27rem; }
-  .mode-link { min-height: 2.46rem; padding-inline: .24rem; font-size: .85rem; }
+  .mode-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .12rem; }
+  .mode-link { min-height: 2.46rem; padding-inline: 0; font-size: min(.85rem, 3.65vw); }
   .mode-icon { display: none; }
   .introduction { padding-block: 1.5rem 1rem; }
   .introduction h1 { font-size: 1.7rem; }

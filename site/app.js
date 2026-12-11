@@ -416,6 +416,10 @@ function updateMode() {
   ui.syllabus.hidden = matrix || paper;
   ui.filters.hidden = matrix || paper;
   ui.kind.disabled = practice;
+  const study = new URL("./study.html", location.href);
+  if (state.year) study.searchParams.set("year", state.year);
+  else if (topics.has(state.scope)) study.searchParams.set("topic", state.scope);
+  byId("study-mode").href = study;
   ui.matrixMode.href = makeUrl({ mode: "matrix" });
   ui.browseMode.href = makeUrl(paper ? { mode: "browse" } : { ...state, mode: "browse", page: 1 });
   ui.practiceMode.href = makeUrl({ ...state, mode: "practice", kind: "", page: 1 });

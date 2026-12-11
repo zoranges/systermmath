@@ -22,7 +22,7 @@ GZIP_PATHS = {
     "/index.json",
     "/styles.css",
 }
-YEAR_PATH = re.compile(r"/(?:questions|practice)/[0-9]{4}\.json")
+YEAR_PATH = re.compile(r"/(?:questions|practice|derivations)/[0-9]{4}\.json")
 PAPER_PATH = re.compile(r"/papers/[0-9]{4}\.json")
 
 
