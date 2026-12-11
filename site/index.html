@@ -88,30 +88,6 @@ body {
   animation: splash-caret 1s steps(1) infinite;
 }
 
-.splash-track {
-  display: block;
-  width: 11rem;
-  height: 2px;
-  margin-top: 2.1rem;
-  overflow: hidden;
-  border-radius: 2px;
-  background: rgba(255,255,255,.22);
-}
-
-.splash-bar {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, #49bba6, #acf3ec);
-  transform-origin: left;
-  animation: splash-progress 1.5s cubic-bezier(.4,0,.2,1) .55s both;
-}
-
-.splash.is-leaving {
-  animation: splash-leave .6s cubic-bezier(.4,0,.2,1) forwards;
-  pointer-events: none;
-}
-
 .splash-foot {
   position: absolute;
   right: 0;
@@ -124,23 +100,13 @@ body {
   animation: splash-rise .55s ease .4s both;
 }
 
-.splash-skip {
+.splash-entry {
   position: absolute;
-  right: 1.4rem;
-  top: max(1.4rem, env(safe-area-inset-top));
-  padding: .4rem .9rem;
-  border: 1px solid rgba(255,255,255,.18);
-  border-radius: 2rem;
-  background: transparent;
-  color: #d6e9ec;
-  font-size: .75rem;
-  letter-spacing: .1em;
-  text-decoration: none;
-  cursor: pointer;
-  transition: color .2s, border-color .2s;
-  animation: splash-rise .45s ease both;
+  inset: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.splash-skip:hover { color: #fff; border-color: #d6e9ec; }
+.splash-entry:focus-visible { outline: 2px solid #99ece0; outline-offset: -5px; }
 
 @keyframes splash-title-in {
   from { opacity: 0; transform: translateY(1rem); filter: blur(6px); }
@@ -151,15 +117,8 @@ body {
   from { opacity: 0; transform: translateY(.5rem); }
   to { opacity: 1; transform: none; }
 }
-@keyframes splash-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes splash-leave {
-  to { opacity: 0; transform: scale(1.015); filter: blur(6px); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .splash-eyebrow, .splash-title, .splash-foot,
-  .splash-track, .splash-skip { animation: none; opacity: 1; }
-  .splash-bar { animation: none; transform: scaleX(1); }
+  .splash-eyebrow, .splash-title, .splash-foot { animation: none; opacity: 1; }
   .splash-caret { display: none; }
 }
 </style>
@@ -171,13 +130,12 @@ body {
     <p class="splash-eyebrow">考研数学一 · 2000 — 2025</p>
     <p class="splash-title">数海漫游</p>
     <p class="splash-typed"><span id="splash-typed-text"></span><span class="splash-caret"></span></p>
-    <span class="splash-track"><span class="splash-bar"></span></span>
   </div>
   <p class="splash-foot">585 道真题 · 22 个考点 · 2026 大纲</p>
-  <a class="splash-skip" href="./bank.html?mode=practice">进入题库 →</a>
+  <a class="splash-entry" href="./bank.html?mode=practice" aria-label="进入题库"></a>
 </div>
 
-<script type="module" src="./tides.js"></script>
-<script type="module" src="./splash3d.js"></script>
+<script type="module" src="./tides.js?v=manual"></script>
+<script type="module" src="./splash3d.js?v=manual"></script>
 </body>
 </html>

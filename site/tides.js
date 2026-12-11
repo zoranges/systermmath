@@ -175,7 +175,6 @@ for (const canvas of document.querySelectorAll(".tides")) {
   }).observe(canvas);
   if (animate) {
     requestAnimationFrame(function frame(time) {
-      if (time - start > 3400) return;
       draw?.(time - start);
       requestAnimationFrame(frame);
     });
