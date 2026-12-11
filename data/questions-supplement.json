@@ -401,7 +401,7 @@
     "number": 1,
     "label": "（1）",
     "kind": "choice",
-    "text": "已知函数 \\(f { \\big ( } x { \\big ) } = \\int _ { 0 } ^ { x } \\mathbf e ^ { t ^ { 2 } } \\sin t \\mathrm d t\\) ， \\(g \\left( x \\right) = \\int _ { 0 } ^ { x } \\mathrm { e } ^ { t ^ { 2 } } \\mathrm { d } t \\bullet \\sin ^ { 2 } x\\) ，则\n\n\n(A) \\(x = 0\\) 是 \\(f ( x )\\) 的极值点，也是 \\(g \\left( x \\right)\\) 的极值点  \n\n(B) \\(x = 0\\) 是 \\(f ( x )\\) 的极值点， \\(\\left( 0 , 0 \\right)\\) 是曲线 \\(y = g \\left( x \\right)\\) 的拐点  \n\n(C) \\(x = 0\\) 是 \\(f ( x )\\) 的极值点， \\(\\left( 0 , 0 \\right)\\) 是曲线 \\(y = f ( x )\\) 的拐点．  \n\n(D) \\(\\left( 0 , 0 \\right)\\) 是曲线 \\(y = f ( x )\\) 的拐点， \\(\\left( 0 , 0 \\right)\\) 也是曲线 \\(y = g \\left( x \\right)\\) 的拐点",
+    "text": "已知函数 \\(f { \\big ( } x { \\big ) } = \\int _ { 0 } ^ { x } \\mathbf e ^ { t ^ { 2 } } \\sin t \\mathrm d t\\) ， \\(g \\left( x \\right) = \\int _ { 0 } ^ { x } \\mathrm { e } ^ { t ^ { 2 } } \\mathrm { d } t \\cdot \\sin ^ { 2 } x\\) ，则\n\n\n(A) \\(x = 0\\) 是 \\(f ( x )\\) 的极值点，也是 \\(g \\left( x \\right)\\) 的极值点  \n\n(B) \\(x = 0\\) 是 \\(f ( x )\\) 的极值点， \\(\\left( 0 , 0 \\right)\\) 是曲线 \\(y = g \\left( x \\right)\\) 的拐点  \n\n(C) \\(x = 0\\) 是 \\(f ( x )\\) 的极值点， \\(\\left( 0 , 0 \\right)\\) 是曲线 \\(y = f ( x )\\) 的拐点．  \n\n(D) \\(\\left( 0 , 0 \\right)\\) 是曲线 \\(y = f ( x )\\) 的拐点， \\(\\left( 0 , 0 \\right)\\) 也是曲线 \\(y = g \\left( x \\right)\\) 的拐点",
     "score": 5
   },
   {
