@@ -448,11 +448,7 @@ function renderPractice(matched, target, focusQuestion) {
   if (!matched.length) return;
 
   const intro = element("div", "practice-intro");
-  const title = element("h3", "practice-intro-title", state.scope && topics.has(state.scope) ? topics.get(state.scope).label : "全部选择题");
-  title.id = "practice-title";
-  title.tabIndex = -1;
   intro.append(
-    title,
     element("p", "practice-intro-note", `共 ${matched.length} 题 · 向下滚动逐题作答，答案保存在本机`),
   );
 
@@ -473,7 +469,7 @@ function renderPractice(matched, target, focusQuestion) {
     list.append(card);
     cards.push({ question, card, body });
   }
-  ui.practiceReader.setAttribute("aria-labelledby", title.id);
+  ui.practiceReader.setAttribute("aria-label", "选择题练习");
   ui.practiceReader.append(intro, list);
 
   const fill = (item) => {
