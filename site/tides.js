@@ -5,21 +5,45 @@ function surface(u, depth, phase) {
     + .16 * Math.sin(10 * u - depth * 2 - phase) + depth * .55;
 }
 
-function drawBanner(ctx, width, height) {
+function drawBanner(ctx, width, height, rise) {
+  const card = height - rise;
+  const lines = width < 320 ? 31 : 46;
+  const steps = Math.ceil(width);
   const fade = ctx.createLinearGradient(0, 0, width, 0);
-  fade.addColorStop(0, "#68c7d300");
-  fade.addColorStop(.46, "#8abfee65");
-  fade.addColorStop(.82, "#78f2d89c");
-  fade.addColorStop(1, "#96efe97a");
-  ctx.lineWidth = .9;
-  ctx.strokeStyle = fade;
-  for (let line = 0; line < 38; line++) {
+  fade.addColorStop(0, "transparent");
+  fade.addColorStop(width < 450 ? .3 : .12, "transparent");
+  fade.addColorStop(.52, "#fffb");
+  fade.addColorStop(.72, "white");
+  fade.addColorStop(1, "#fff9");
+
+  // Contrast the exposed crest against the page and light the fold inside the card.
+  const color = ctx.createLinearGradient(0, 0, 0, height);
+  color.addColorStop(0, "#027780");
+  color.addColorStop(rise / height, "#26bdb9");
+  color.addColorStop(.43, "#a5ffe4");
+  color.addColorStop(1, "#72b5fc");
+  ctx.strokeStyle = color;
+  for (let line = 0; line <= lines; line++) {
+    const depth = line / lines;
+    const highlight = Math.exp(-(((depth - .76) / .16) ** 2));
+    ctx.lineWidth = line === 0 ? 1.6 : .88;
+    ctx.globalAlpha = .86 - .56 * depth + .42 * highlight;
     ctx.beginPath();
-    for (let x = 0; x <= width + 3; x += 3) {
-      ctx.lineTo(x, height * (.28 + surface(x / width, line / 38, 0)));
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const crest = Math.exp(-(((u - .69 - .15 * depth) / .165) ** 2));
+      const swell = .13 * Math.sin(tau * (1.55 * u + .32 * depth - .32));
+      const base = rise + card * (.41 + .37 * depth + swell);
+      const y = base * (1 - crest) + (4 + depth * card * .77) * crest;
+      ctx.lineTo(u * width, y);
     }
     ctx.stroke();
   }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = "source-over";
 }
 
 function createTide(ctx, width, height, seed) {
@@ -170,7 +194,7 @@ for (const canvas of document.querySelectorAll(".tides")) {
       draw = createTide(ctx, width, height, seed);
       draw(animate ? performance.now() - start : 0);
     } else {
-      drawBanner(ctx, width, height);
+      drawBanner(ctx, width, height, height - canvas.parentElement.clientHeight);
     }
   }).observe(canvas);
   if (animate) {

@@ -1357,16 +1357,18 @@ body { background: #f3f6f8; }
   border: none;
   border-radius: 1.1rem;
   background: linear-gradient(109deg,#112e45,#14435a 58%,#09675f);
-  overflow: hidden;
+  --crest: 2.25rem;
+  margin-top: 1rem;
 }
-.tides {
+.results-heading .tides {
   position: absolute;
   z-index: -1;
-  top: 0;
+  bottom: 0;
   right: 0;
-  height: 100%;
+  height: calc(100% + var(--crest));
   width: 68%;
   pointer-events: none;
+  filter: drop-shadow(0 6px 5px #04283c55);
 }
 .results-heading h2 {
   font: 700 clamp(1.45rem, 2vw, 1.95rem)/1.35 var(--sans);
@@ -1549,6 +1551,7 @@ body { background: #f3f6f8; }
   .matrix-scroll { --topic-column: 9.2rem; }
   .syllabus { margin-inline: var(--gutter); }
   .browser, .topic-overview { padding-top: .95rem; }
+  .results-heading { --crest: 1.5rem; }
   .syllabus { margin-top: .8rem; background: white; border: 1px solid var(--line); border-radius: .72rem; }
   .syllabus-inner { position: static; max-height: none; overflow: visible; padding: 0; }
   .syllabus-header { margin: 0; min-height: 2.65rem; padding-left: .72rem; }
@@ -1633,10 +1636,10 @@ body { background: #f3f6f8; }
 }
 
 @media (max-width: 42rem) {
-  .results-heading { margin: 0; min-height: 6.8rem; padding: 1rem 1.15rem; border-radius: .85rem; }
+  .results-heading { margin: .85rem 0 0; min-height: 6.8rem; padding: 1rem 1.15rem; border-radius: .85rem; }
   .results-heading h2 { font-size: 1.3rem; }
   .results-meta { color: #fff; font-size: .79rem; text-shadow: 0 1px 3px #123747; }
-  .tides { opacity: .6; width: 55%; }
+  .results-heading .tides { width: 55%; }
   #answer-meter { width: 3.25rem; }
   .mode-icon { display: none; }
   .practice-card-head, .practice-card-body { padding: .95rem; }
