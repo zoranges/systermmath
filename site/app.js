@@ -93,10 +93,9 @@ function shrinkMath(host) {
 function fitMath(root) {
   if (!root?.querySelectorAll) return;
   const hosts = root.querySelectorAll(
-    ".katex-display, .quiz-stem, .quiz-option-content, .solution-equation, .quiz-explanation, .question-detail :is(.question-body, p, li, td)",
+    ".katex-display, .quiz-stem, .quiz-option-content, .solution-equation, .quiz-explanation, .question-detail :is(.question-body, p, li, td), .paper-sheet :is(.paper-question-body, p, li)",
   );
   for (const host of hosts) {
-    if (host.closest(".paper-sheet")) continue;
     shrinkMath(host);
   }
 }
@@ -726,7 +725,10 @@ function renderPaper() {
   ui.paperReader.setAttribute("aria-labelledby", "paper-reader-title");
 
   loadPaper(year).then((paper) => {
-    if (stage.isConnected) stage.replaceChildren(paperSheet(year, paper.sections ?? []));
+    if (!stage.isConnected) return;
+    const sheet = paperSheet(year, paper.sections ?? []);
+    stage.replaceChildren(sheet);
+    fitMath(sheet);
   }, () => {
     if (!stage.isConnected) return;
     const message = element("p", "main-status", "原卷加载失败，可以重试。");

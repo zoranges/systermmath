@@ -1087,8 +1087,7 @@ body:has(#splash) { overflow: hidden; }
 .paper-sheet .katex-display {
   margin: .55em 0;
   max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-x: clip;
   padding-block: .1em;
 }
 .paper-sheet .katex-display > .katex { min-width: max-content; }
@@ -1292,7 +1291,7 @@ body:has(#splash) { overflow: hidden; }
 .question-body, .quiz-stem {
   max-width: 49rem;
   overflow-wrap: anywhere;
-  overflow-x: hidden;
+  overflow-x: clip;
   font-size: 1rem;
   line-height: 1.86;
 }
@@ -1301,7 +1300,7 @@ body:has(#splash) { overflow: hidden; }
 .question-detail :is(.question-body, .quiz-stem, .quiz-option-content) :is(ol, ul) { margin-top: .66rem; }
 
 .question-detail .katex { font-size: 1.07em; }
-.question-detail .katex-display { max-width: 100%; overflow-x: hidden; overflow-y: hidden; padding-block: .15rem; }
+.question-detail .katex-display { max-width: 100%; overflow-x: clip; padding-block: .15rem; }
 .question-detail .katex-display > .katex { min-width: max-content; }
 .question-detail img, .question-detail svg:not(.katex svg) { max-width: 100%; height: auto; }
 .question-detail img { max-height: 22rem; object-fit: contain; }
@@ -1440,7 +1439,7 @@ body:has(#splash) { overflow: hidden; }
   display: block;
   min-width: 0;
   overflow-wrap: anywhere;
-  overflow-x: hidden;
+  overflow-x: clip;
   line-height: 1.78;
 }
 
@@ -1491,7 +1490,7 @@ body:has(#splash) { overflow: hidden; }
   font-size: 1rem;
   line-height: 1.86;
   overflow-wrap: anywhere;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .quiz-explanation-title {
@@ -1505,12 +1504,12 @@ body:has(#splash) { overflow: hidden; }
 .quiz-explanation-body > * + * { margin-top: .65rem; }
 .quiz-explanation-body :is(ol, ul) { padding-inline-start: 1.5em; }
 .quiz-explanation-body li + li { margin-top: .25rem; }
-.quiz-explanation-body :is(p, ol, ul):has(.katex) { overflow-x: hidden; }
+.quiz-explanation-body :is(p, ol, ul):has(.katex) { overflow-x: clip; }
 
 .solution-equation {
   max-width: 100%;
   padding: .65rem .87rem;
-  overflow-x: hidden;
+  overflow-x: clip;
   border-radius: .7rem;
   background: var(--hover);
 }
